@@ -729,6 +729,7 @@ export interface ModelProfile {
 export type ModelSource = "manual" | "discovered" | "predefined";
 
 export type ModelVendor =
+  | "amazon"
   | "openai"
   | "anthropic"
   | "google"
