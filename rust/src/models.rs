@@ -2106,6 +2106,8 @@ pub enum ModelSource {
 /// Vendor / brand that authored a model. Independent of the provider type
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ModelVendor {
+    #[serde(rename = "amazon")]
+    Amazon,
     #[serde(rename = "openai")]
     Openai,
     #[serde(rename = "anthropic")]

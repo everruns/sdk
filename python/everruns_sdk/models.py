@@ -948,6 +948,7 @@ class ModelProfile(BaseModel):
 ModelSource = Literal["manual", "discovered", "predefined"]
 
 ModelVendor = Literal[
+    "amazon",
     "openai",
     "anthropic",
     "google",
