@@ -292,7 +292,8 @@ class AgentClient:
         """Mint a short-lived runtime token for a browser or mobile app.
 
         Needs ``End-User``: call it on a :meth:`for_end_user` client. Returns
-        ``{access_token, token_type, expires_in, virtual_user_id}``. The token
+        ``{access_token, token_type, expires_in, actor_id}``
+        (``virtual_user_id`` on servers before everruns#6005). The token
         works on this agent only; hand it to the app, never the agent key.
         """
         if self._end_user is None:

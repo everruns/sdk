@@ -78,7 +78,8 @@ export interface RuntimeToken {
   access_token: string;
   token_type: string;
   expires_in: number;
-  virtual_user_id: string;
+  /** The end user's actor id (`virtual_user_id` on servers before everruns#6005). */
+  actor_id: string;
 }
 
 export interface CreateAgentSessionOptions {
