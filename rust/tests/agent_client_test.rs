@@ -222,7 +222,7 @@ async fn cancel_answers_approvals_and_runtime_token_routes() {
         .and(header("end-user", "u1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "access_token": "rt_abc", "token_type": "Bearer",
-            "expires_in": 900, "virtual_user_id": "vu_1"
+            "expires_in": 900, "actor_id": "vu_1"
         })))
         .expect(1)
         .mount(&server)
@@ -238,6 +238,7 @@ async fn cancel_answers_approvals_and_runtime_token_routes() {
         .unwrap();
     let token = c.for_end_user("u1").runtime_token().await.unwrap();
     assert_eq!(token.access_token, "rt_abc");
+    assert_eq!(token.actor_id.as_deref(), Some("vu_1"));
     assert_eq!(token.expires_in, 900);
 }
 

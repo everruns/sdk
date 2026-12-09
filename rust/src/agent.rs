@@ -668,6 +668,8 @@ pub struct RuntimeToken {
     pub token_type: String,
     /// Seconds until the token expires.
     pub expires_in: u64,
-    #[serde(default)]
-    pub virtual_user_id: Option<String>,
+    /// The end user's actor id. Servers before everruns#6005 called it
+    /// `virtual_user_id`; both names are read.
+    #[serde(default, alias = "virtual_user_id")]
+    pub actor_id: Option<String>,
 }

@@ -195,7 +195,7 @@ async def test_runtime_token():
                 "access_token": "t",
                 "token_type": "Bearer",
                 "expires_in": 900,
-                "virtual_user_id": "u",
+                "actor_id": "u",
             },
         )
     )

@@ -60,7 +60,7 @@ existing error types (status, message, problem `code` when present).
 | `stream_events(session_id, since_id?, after_sequence?)` / `streamEvents` | `GET /sessions/{id}/sse` | Reuse the SDK's SSE reader and reconnect rules (`specs/sse-streaming.md`) |
 | `answer_questions(session_id, answers)` / `answerQuestions` | `POST /sessions/{id}/question-answers` | Pass-through JSON body |
 | `submit_tool_approvals(session_id, decisions)` / `submitToolApprovals` | `POST /sessions/{id}/tool-approvals` | Pass-through JSON body |
-| `runtime_token()` / `runtimeToken` | `POST /runtime-auth` | Needs `End-User` (use a `for_end_user` client); returns `{access_token, token_type, expires_in, virtual_user_id}` for a browser |
+| `runtime_token()` / `runtimeToken` | `POST /runtime-auth` | Needs `End-User` (use a `for_end_user` client); returns `{access_token, token_type, expires_in, actor_id}` for a browser |
 
 Plus one convenience: `run(text, session_id?) -> final assistant text`
 (`run` in all three). It creates a session when none is given, sends the message,

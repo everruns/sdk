@@ -168,7 +168,7 @@ describe("AgentClient requests", () => {
         access_token: "t",
         token_type: "Bearer",
         expires_in: 900,
-        virtual_user_id: "u",
+        actor_id: "u",
       }),
     );
     const agent = new AgentClient({
