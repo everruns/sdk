@@ -15,6 +15,7 @@ export interface Agent {
   exposures_suspended?: boolean;
   harness_id: string;
   id: string;
+  identity_id?: string | null;
   initial_files?: InitialFile[];
   intro_markdown?: string | null;
   is_built_in?: boolean;
@@ -26,7 +27,6 @@ export interface Agent {
   owner_agent_id?: string | null;
   parallel_tool_calls?: boolean | null;
   sandbox_policy?: unknown | null;
-  service_virtual_user_id?: string | null;
   short_description?: string | null;
   starters?: unknown[];
   system_prompt: string;
@@ -222,6 +222,7 @@ export interface CreateAgentRequest {
   harnessId?: string | null;
   harnessName?: string | null;
   id?: string | null;
+  identityId?: string | null;
   initialFiles?: InitialFile[];
   introMarkdown?: string | null;
   localizations?: unknown;
@@ -235,7 +236,6 @@ export interface CreateAgentRequest {
   ownerAgentId?: string | null;
   parallelToolCalls?: boolean | null;
   sandboxPolicy?: unknown | null;
-  serviceVirtualUserId?: string | null;
   shortDescription?: string | null;
   starters?: unknown[];
   systemPrompt: string;
@@ -320,6 +320,7 @@ export interface CreateSessionRequest {
   harnessId?: string | null;
   harnessName?: string | null;
   hints?: Record<string, unknown> | null;
+  identityId?: string | null;
   initialFiles?: InitialFile[];
   locale?: string | null;
   maxIterations?: number | null;
@@ -334,7 +335,6 @@ export interface CreateSessionRequest {
   tags?: string[];
   title?: string | null;
   tools?: ToolDefinition[];
-  virtualUserId?: string | null;
 }
 
 /** Response for delete operation */
@@ -729,6 +729,7 @@ export interface ModelProfile {
 export type ModelSource = "manual" | "discovered" | "predefined";
 
 export type ModelVendor =
+  | "amazon"
   | "openai"
   | "anthropic"
   | "google"
@@ -877,6 +878,7 @@ export interface Session {
   harness_id: string;
   hints?: Record<string, unknown> | null;
   id: string;
+  identity_id?: string | null;
   initial_files?: InitialFile[];
   is_pinned?: boolean | null;
   last_message_at?: string | null;
@@ -905,7 +907,6 @@ export interface Session {
   title?: string | null;
   tools?: ToolDefinition[];
   updated_at: string;
-  virtual_user_id?: string | null;
   workspace_id: string;
 }
 

@@ -29,6 +29,7 @@ class Agent(BaseModel):
     forked_from_agent_id: Optional[str] = None
     harness_id: str
     id: str
+    identity_id: Optional[str] = None
     initial_files: Optional[list[InitialFile]] = Field(default_factory=list)
     intro_markdown: Optional[str] = None
     is_built_in: Optional[bool] = None
@@ -44,7 +45,6 @@ class Agent(BaseModel):
     parallel_tool_calls: Optional[bool] = None
     root_agent_id: Optional[str] = None
     sandbox_policy: Optional[Any] = None
-    service_virtual_user_id: Optional[str] = None
     short_description: Optional[str] = None
     starters: Optional[list[Any]] = Field(default_factory=list)
     status: AgentStatus
@@ -310,6 +310,7 @@ class CreateAgentRequest(BaseModel):
     harness_id: Optional[str] = None
     harness_name: Optional[str] = None
     id: Optional[str] = None
+    identity_id: Optional[str] = None
     initial_files: Optional[list[InitialFile]] = Field(default_factory=list)
     intro_markdown: Optional[str] = None
     localizations: Optional[Any] = None
@@ -323,7 +324,6 @@ class CreateAgentRequest(BaseModel):
     owner_agent_id: Optional[str] = None
     parallel_tool_calls: Optional[bool] = None
     sandbox_policy: Optional[Any] = None
-    service_virtual_user_id: Optional[str] = None
     short_description: Optional[str] = None
     starters: Optional[list[Any]] = Field(default_factory=list)
     system_prompt: str
@@ -424,6 +424,7 @@ class CreateSessionRequest(BaseModel):
     harness_id: Optional[str] = None
     harness_name: Optional[str] = None
     hints: Optional[dict[str, Any]] = None
+    identity_id: Optional[str] = None
     initial_files: Optional[list[InitialFile]] = Field(default_factory=list)
     locale: Optional[str] = None
     max_iterations: Optional[int] = None
@@ -438,7 +439,6 @@ class CreateSessionRequest(BaseModel):
     tags: Optional[list[str]] = Field(default_factory=list)
     title: Optional[str] = None
     tools: Optional[list[ToolDefinition]] = Field(default_factory=list)
-    virtual_user_id: Optional[str] = None
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -948,6 +948,7 @@ class ModelProfile(BaseModel):
 ModelSource = Literal["manual", "discovered", "predefined"]
 
 ModelVendor = Literal[
+    "amazon",
     "openai",
     "anthropic",
     "google",
@@ -1133,6 +1134,7 @@ class Session(BaseModel):
     harness_id: str
     hints: Optional[dict[str, Any]] = None
     id: str
+    identity_id: Optional[str] = None
     initial_files: Optional[list[InitialFile]] = Field(default_factory=list)
     is_pinned: Optional[bool] = None
     last_message_at: Optional[str] = None
@@ -1163,7 +1165,6 @@ class Session(BaseModel):
     tools: Optional[list[ToolDefinition]] = Field(default_factory=list)
     updated_at: str
     usage: Optional[TokenUsage] = None
-    virtual_user_id: Optional[str] = None
     workspace_id: Optional[str] = None
 
     model_config = ConfigDict(populate_by_name=True)
