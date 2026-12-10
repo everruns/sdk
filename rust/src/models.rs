@@ -36,6 +36,8 @@ pub struct Agent {
     #[serde(default)]
     pub harness_id: String,
     pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub initial_files: Vec<InitialFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -66,8 +68,6 @@ pub struct Agent {
     pub root_agent_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sandbox_policy: Option<serde_json::Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_virtual_user_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub short_description: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -528,6 +528,8 @@ pub struct CreateAgentRequest {
     pub harness_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub initial_files: Vec<InitialFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -555,8 +557,6 @@ pub struct CreateAgentRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sandbox_policy: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_virtual_user_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub short_description: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub starters: Vec<serde_json::Value>,
@@ -579,6 +579,7 @@ impl CreateAgentRequest {
             harness_id: None,
             harness_name: None,
             id: None,
+            identity_id: None,
             initial_files: Vec::new(),
             intro_markdown: None,
             localizations: None,
@@ -592,7 +593,6 @@ impl CreateAgentRequest {
             owner_agent_id: None,
             parallel_tool_calls: None,
             sandbox_policy: None,
-            service_virtual_user_id: None,
             short_description: None,
             starters: Vec::new(),
             system_prompt: system_prompt.into(),
@@ -643,6 +643,11 @@ impl CreateAgentRequest {
 
     pub fn id(mut self, id: impl Into<String>) -> Self {
         self.id = Some(id.into());
+        self
+    }
+
+    pub fn identity_id(mut self, identity_id: impl Into<String>) -> Self {
+        self.identity_id = Some(identity_id.into());
         self
     }
 
@@ -703,11 +708,6 @@ impl CreateAgentRequest {
 
     pub fn sandbox_policy(mut self, sandbox_policy: serde_json::Value) -> Self {
         self.sandbox_policy = Some(sandbox_policy);
-        self
-    }
-
-    pub fn service_virtual_user_id(mut self, service_virtual_user_id: impl Into<String>) -> Self {
-        self.service_virtual_user_id = Some(service_virtual_user_id.into());
         self
     }
 
@@ -1168,6 +1168,8 @@ pub struct CreateSessionRequest {
     pub harness_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hints: Option<std::collections::HashMap<String, serde_json::Value>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub initial_files: Vec<InitialFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1197,8 +1199,6 @@ pub struct CreateSessionRequest {
     pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<ToolDefinition>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub virtual_user_id: Option<String>,
 }
 
 impl CreateSessionRequest {
@@ -1211,6 +1211,7 @@ impl CreateSessionRequest {
             harness_id: None,
             harness_name: None,
             hints: None,
+            identity_id: None,
             initial_files: Vec::new(),
             locale: None,
             max_iterations: None,
@@ -1225,7 +1226,6 @@ impl CreateSessionRequest {
             tags: Vec::new(),
             title: None,
             tools: Vec::new(),
-            virtual_user_id: None,
         }
     }
 
@@ -1261,6 +1261,11 @@ impl CreateSessionRequest {
 
     pub fn hints(mut self, hints: std::collections::HashMap<String, serde_json::Value>) -> Self {
         self.hints = Some(hints);
+        self
+    }
+
+    pub fn identity_id(mut self, identity_id: impl Into<String>) -> Self {
+        self.identity_id = Some(identity_id.into());
         self
     }
 
@@ -1331,11 +1336,6 @@ impl CreateSessionRequest {
 
     pub fn tools(mut self, tools: Vec<ToolDefinition>) -> Self {
         self.tools = tools;
-        self
-    }
-
-    pub fn virtual_user_id(mut self, virtual_user_id: impl Into<String>) -> Self {
-        self.virtual_user_id = Some(virtual_user_id.into());
         self
     }
 }
@@ -2106,6 +2106,8 @@ pub enum ModelSource {
 /// Vendor / brand that authored a model. Independent of the provider type
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ModelVendor {
+    #[serde(rename = "amazon")]
+    Amazon,
     #[serde(rename = "openai")]
     Openai,
     #[serde(rename = "anthropic")]
@@ -2360,6 +2362,8 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hints: Option<std::collections::HashMap<String, serde_json::Value>>,
     pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub initial_files: Vec<InitialFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2418,8 +2422,6 @@ pub struct Session {
     pub updated_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<TokenUsage>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub virtual_user_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace_id: Option<String>,
 }
