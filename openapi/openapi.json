@@ -6281,6 +6281,54 @@
         }
       }
     },
+    "/v1/platform/actors/{identity_id}/bindings/{binding_id}/unlink": {
+      "post": {
+        "tags": [
+          "actors"
+        ],
+        "summary": "Unlink an account a person linked to themselves",
+        "description": "The external account starts over as a separate actor; what the link already joined stays with the person.",
+        "operationId": "unlink_binding",
+        "parameters": [
+          {
+            "name": "identity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unlinked"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Not a linked account"
+          }
+        },
+        "x-docs": {
+          "audience": "public",
+          "availability": "Everruns Cloud and self-hosted Platform",
+          "group": "identity-access",
+          "support": "preview"
+        }
+      }
+    },
     "/v1/platform/actors/{identity_id}/connections": {
       "get": {
         "tags": [
@@ -10902,6 +10950,61 @@
         }
       }
     },
+    "/v1/platform/agents/{agent_id}/github/as-helper": {
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Choose an agent's GitHub when another agent starts it",
+        "description": "Choose how an agent acts on GitHub when another agent starts it as a helper (a subagent or thread). `inherit`, the default, acts through the starting agent's own GitHub App, narrowed to what this agent may do; `own` always uses this agent's own GitHub connection.",
+        "operationId": "set_agent_github_as_helper",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Prefixed public identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AsHelperRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentGitHubStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "as_helper is not inherit or own"
+          },
+          "404": {
+            "description": "Agent not found"
+          }
+        },
+        "x-docs": {
+          "audience": "public",
+          "availability": "Everruns Cloud and self-hosted Platform",
+          "group": "agents-authoring",
+          "support": "preview"
+        }
+      }
+    },
     "/v1/platform/agents/{agent_id}/github/connect": {
       "post": {
         "tags": [
@@ -11214,6 +11317,101 @@
                 }
               }
             }
+          }
+        },
+        "x-docs": {
+          "audience": "public",
+          "availability": "Everruns Cloud and self-hosted Platform",
+          "group": "agents-authoring",
+          "support": "preview"
+        }
+      }
+    },
+    "/v1/platform/agents/{agent_id}/helper-connections": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get an agent's connections when another agent starts it",
+        "description": "Show, for GitHub, Slack and MCP sign-ins, whether an agent acts through the starting agent's connection (`inherit`) or its own (`own`) when another agent starts it as a helper (a subagent or thread). GitHub and MCP default to `inherit`, Slack to `own`.",
+        "operationId": "get_agent_helper_connections",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Prefixed public identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentHelperConnections"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found"
+          }
+        },
+        "x-docs": {
+          "audience": "public",
+          "availability": "Everruns Cloud and self-hosted Platform",
+          "group": "agents-authoring",
+          "support": "preview"
+        }
+      },
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Choose an agent's connection when another agent starts it",
+        "description": "Choose whether an agent acts through the starting agent's connection (`inherit`) or its own (`own`) for one kind of connection (`github`, `slack` or `mcp`) when another agent starts it as a helper. A helper that inherits Slack posts its messages into the starting agent's current Slack thread, as that agent's bot; one that inherits MCP uses the MCP servers the starting agent signed in to as itself. Lent connections are narrowed to what this agent may do.",
+        "operationId": "set_agent_helper_connection",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Prefixed public identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HelperConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentHelperConnections"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "kind or mode is not recognised"
+          },
+          "404": {
+            "description": "Agent not found"
           }
         },
         "x-docs": {
@@ -40116,6 +40314,199 @@
         }
       }
     },
+    "/v1/platform/user/links": {
+      "get": {
+        "tags": [
+          "actors"
+        ],
+        "summary": "List the accounts linked to you",
+        "description": "External accounts (Slack, GitHub) that agents in this organization know as you.",
+        "operationId": "list_my_linked_accounts",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "x-docs": {
+          "audience": "public",
+          "availability": "Everruns Cloud and self-hosted Platform",
+          "group": "identity-access",
+          "support": "preview"
+        }
+      },
+      "post": {
+        "tags": [
+          "actors"
+        ],
+        "summary": "Start linking an account",
+        "description": "Begin proving you own a Slack or GitHub account. Slack returns a code to send to an agent in a direct message; GitHub returns a sign-in URL.",
+        "operationId": "start_account_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartActorLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActorLinkRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown provider"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "x-docs": {
+          "audience": "public",
+          "availability": "Everruns Cloud and self-hosted Platform",
+          "group": "identity-access",
+          "support": "preview"
+        }
+      }
+    },
+    "/v1/platform/user/links/requests/{id}": {
+      "get": {
+        "tags": [
+          "actors"
+        ],
+        "summary": "Read a link in progress",
+        "description": "Its status and, once you proved the account, what linking would join.",
+        "operationId": "get_account_link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActorLinkRequestResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "x-docs": {
+          "audience": "public",
+          "availability": "Everruns Cloud and self-hosted Platform",
+          "group": "identity-access",
+          "support": "preview"
+        }
+      }
+    },
+    "/v1/platform/user/links/requests/{id}/confirm": {
+      "post": {
+        "tags": [
+          "actors"
+        ],
+        "summary": "Link a proved account",
+        "description": "Join the proved account to you. Its sessions and roles become yours; its connections stay behind; its own identity is archived, not deleted.",
+        "operationId": "confirm_account_link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmActorLinkResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Cannot link"
+          }
+        },
+        "x-docs": {
+          "audience": "public",
+          "availability": "Everruns Cloud and self-hosted Platform",
+          "group": "identity-access",
+          "support": "preview"
+        }
+      }
+    },
+    "/v1/platform/user/links/{binding_id}/unlink": {
+      "post": {
+        "tags": [
+          "actors"
+        ],
+        "summary": "Unlink one of your accounts",
+        "description": "The account starts over as a separate person. Everything already joined stays with you.",
+        "operationId": "unlink_my_account",
+        "parameters": [
+          {
+            "name": "binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unlinked"
+          },
+          "404": {
+            "description": "Not a linked account of yours"
+          }
+        },
+        "x-docs": {
+          "audience": "public",
+          "availability": "Everruns Cloud and self-hosted Platform",
+          "group": "identity-access",
+          "support": "preview"
+        }
+      }
+    },
     "/v1/platform/user/mcp-connections": {
       "get": {
         "tags": [
@@ -41680,6 +42071,17 @@
             "format": "date-time",
             "description": "Creation timestamp."
           },
+          "created_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PrincipalSummary",
+                "description": "The person who created this identity by hand, when one did."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "deleted_at": {
             "type": [
               "string",
@@ -41699,7 +42101,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/PrincipalSummary",
-                "description": "Effective human owner summary derived from the principal lineage."
+                "description": "Effective human owner summary derived from the principal lineage.\nOnly people have one: agent, application and organization identities\nhang off the organization principal."
               },
               {
                 "type": "null"
@@ -41757,6 +42159,77 @@
           "usage": {
             "$ref": "#/components/schemas/ActorUsage",
             "description": "Immutable runtime account purpose."
+          }
+        }
+      },
+      "ActorLinkRequestResponse": {
+        "type": "object",
+        "description": "A link in progress: how to prove the account and, once proved, what it joins.",
+        "required": [
+          "id",
+          "provider",
+          "status",
+          "expires_at"
+        ],
+        "properties": {
+          "account": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LinkedAccount",
+                "description": "Who was proved, once proved."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "authorize_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "GitHub: the API path (under the API base URL) that signs the browser in."
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Slack: the code to send to an agent in a direct message.",
+            "example": "K7QM-3XPA"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When an unproved request stops working.",
+            "example": "2026-12-10T16:30:00Z"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Link request id.",
+            "example": "01938a6e-7c1a-7d2e-9a4b-3f5c2d1e0b9a"
+          },
+          "preview": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LinkPreview",
+                "description": "What linking would join, once proved."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "description": "`github` or `slack`.",
+            "example": "slack"
+          },
+          "status": {
+            "type": "string",
+            "description": "`pending`, `proved`, `linked` or `cancelled`.",
+            "example": "pending"
           }
         }
       },
@@ -43218,7 +43691,8 @@
           "app_created",
           "missing_permissions",
           "suggested_owners",
-          "everruns_app_installations"
+          "everruns_app_installations",
+          "as_helper"
         ],
         "properties": {
           "account": {
@@ -43250,6 +43724,11 @@
               "string",
               "null"
             ]
+          },
+          "as_helper": {
+            "type": "string",
+            "description": "How the agent acts on GitHub when another agent starts it as a helper\n(a subagent or thread): `inherit` (the default) acts through the\nstarting agent's own GitHub App, `own` through this agent's own\nconnection.",
+            "example": "inherit"
           },
           "bot_login": {
             "type": [
@@ -43401,6 +43880,25 @@
           },
           "status": {
             "$ref": "#/components/schemas/AgentHarnessStatus"
+          }
+        }
+      },
+      "AgentHelperConnections": {
+        "type": "object",
+        "description": "How an agent uses each kind of connection when another agent starts it.",
+        "required": [
+          "agent_id",
+          "settings"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HelperConnectionSetting"
+            }
           }
         }
       },
@@ -45330,6 +45828,20 @@
           }
         }
       },
+      "AsHelperRequest": {
+        "type": "object",
+        "description": "How the agent acts on GitHub when another agent starts it.",
+        "required": [
+          "as_helper"
+        ],
+        "properties": {
+          "as_helper": {
+            "type": "string",
+            "description": "`inherit`: act through the starting agent's own GitHub App (the\ndefault). `own`: act through this agent's own GitHub connection.",
+            "example": "own"
+          }
+        }
+      },
       "AtifImportReport": {
         "type": "object",
         "description": "Result of an ATIF trajectory import: eval cases\ncreated/updated from imported trajectories, upserted by case name.",
@@ -45579,14 +46091,16 @@
             },
             "deferred": {
               "type": "boolean",
-              "description": "Whether the server's tools are listed only when the model asks for\nthem through tool search (`false`, the default, lists them at turn\nstart)."
+              "description": "Whether the server's tools are listed only when the model asks for\nthem through tool search (`false`, the default, lists them at turn\nstart).",
+              "example": true
             },
             "description": {
               "type": [
                 "string",
                 "null"
               ],
-              "description": "Searchable server context supplied by its attachment or catalog. It is\nmetadata, not an instruction or a credential."
+              "description": "Searchable server context supplied by its attachment or catalog. It is\nmetadata, not an instruction or a credential.",
+              "example": "Issue tracker tools"
             },
             "elicitation_policy": {
               "$ref": "#/components/schemas/McpElicitationPolicy",
@@ -45612,6 +46126,11 @@
                 "type": "string"
               }
             },
+            "native_tool_names": {
+              "type": "boolean",
+              "description": "Controller-owned injected servers may retain native model tool names.\nEvery call still routes to its exact namespaced MCP operation.",
+              "example": false
+            },
             "oauth_provider_id": {
               "type": [
                 "string",
@@ -45625,7 +46144,8 @@
             },
             "tool_discovery": {
               "type": "boolean",
-              "description": "Whether to discover tool definitions live from this server."
+              "description": "Whether to discover tool definitions live from this server.",
+              "example": true
             },
             "tool_labels": {
               "type": "object",
@@ -45652,7 +46172,8 @@
             },
             "url": {
               "type": "string",
-              "description": "URL of the remote MCP server endpoint. Required for HTTP transport;\nempty/ignored for stdio."
+              "description": "URL of the remote MCP server endpoint. Required for HTTP transport;\nempty/ignored for stdio.",
+              "example": "https://mcp.example.com/mcp"
             },
             "use": {
               "oneOf": [
@@ -48055,6 +48576,38 @@
           "blocked"
         ]
       },
+      "ConfirmActorLinkResponse": {
+        "type": "object",
+        "description": "Result of confirming a link.",
+        "required": [
+          "binding_id",
+          "already_linked"
+        ],
+        "properties": {
+          "already_linked": {
+            "type": "boolean",
+            "description": "True when the account was already yours.",
+            "example": false
+          },
+          "binding_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The account binding now pointing at you.",
+            "example": "01938a6e-7c1a-7d2e-9a4b-3f5c2d1e0b9b"
+          },
+          "merged_actor_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/identityId",
+                "description": "The external account's own actor, archived and joined to you."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "ConnectSourceRequest": {
         "allOf": [
           {
@@ -48130,6 +48683,14 @@
             "type": "string",
             "description": "Name the client registered with. Self-declared: show it with the\nredirect hosts, which tell a real client apart from a lookalike."
           },
+          "client_uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's home page (HTTPS).",
+            "example": "https://claude.ai/"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -48147,6 +48708,22 @@
             ],
             "format": "date-time",
             "description": "Last request the client made on `/mcp`. Updated at most every few\nminutes."
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's logo as a `data:` image URL, fetched once from the URL\nthe client declared, so the page never loads a third-party image.",
+            "example": "data:image/png;base64,iVBORw0KGgo="
+          },
+          "metadata_document_host": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Host of the client's metadata document, for clients identified by a\nClient ID Metadata Document (an HTTPS URL as `client_id`). Unlike the\nname, this is verified: the document is served from that host.",
+            "example": "claude.ai"
           },
           "redirect_hosts": {
             "type": "array",
@@ -59586,6 +60163,64 @@
           }
         }
       },
+      "HelperConnectionKind": {
+        "type": "string",
+        "description": "A kind of connection a helper may borrow.",
+        "enum": [
+          "github",
+          "slack",
+          "mcp"
+        ]
+      },
+      "HelperConnectionRequest": {
+        "type": "object",
+        "description": "One kind's mode.",
+        "required": [
+          "kind",
+          "mode"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`github`, `slack` or `mcp`.",
+            "example": "slack"
+          },
+          "mode": {
+            "type": "string",
+            "description": "`inherit`: act through the starting agent's connection. `own`: act\nthrough this agent's own.",
+            "example": "inherit"
+          }
+        }
+      },
+      "HelperConnectionSetting": {
+        "type": "object",
+        "description": "One kind's setting as the API shows it.",
+        "required": [
+          "kind",
+          "mode",
+          "is_default"
+        ],
+        "properties": {
+          "is_default": {
+            "type": "boolean",
+            "description": "Whether `mode` is the kind's default (no stored setting)."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HelperConnectionKind"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/HelperMode"
+          }
+        }
+      },
+      "HelperMode": {
+        "type": "string",
+        "description": "Whether a helper borrows the starting agent's connection.",
+        "enum": [
+          "inherit",
+          "own"
+        ]
+      },
       "HostedToolCallData": {
         "type": "object",
         "description": "Data for the `tool.hosted_call` event (EVE-1115).\n\nA provider-executed tool (OpenAI hosted `web_search`) changed state inside\nthe model's response. Informational: nothing was dispatched, and there is\nno matching `tool.started` / `tool.completed` or tool-result message.",
@@ -60770,6 +61405,86 @@
               "null"
             ],
             "description": "Session context for this entry."
+          }
+        }
+      },
+      "LinkPreview": {
+        "type": "object",
+        "description": "What a proved link would join, for the confirm screen.",
+        "required": [
+          "sessions",
+          "connections",
+          "roles"
+        ],
+        "properties": {
+          "connections": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Connections the account had; they stay behind (ownership is immutable).",
+            "example": 0
+          },
+          "existing_actor_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/identityId",
+                "description": "The external identity's own actor, when agents have already met it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "existing_actor_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "That actor's display name.",
+            "example": "Slack U02GHIJKL"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the roles the actor holds.",
+            "example": [
+              "reviewer"
+            ]
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sessions that actor took part in.",
+            "example": 3
+          }
+        }
+      },
+      "LinkedAccount": {
+        "type": "object",
+        "description": "The external account a link request proved.",
+        "required": [
+          "realm",
+          "subject"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name the provider shows for the account.",
+            "example": "dana"
+          },
+          "realm": {
+            "type": "string",
+            "description": "Slack team id, or the GitHub host.",
+            "example": "T01ABCDEF"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The account id within the realm.",
+            "example": "U02GHIJKL"
           }
         }
       },
@@ -72124,6 +72839,17 @@
                   "format": "date-time",
                   "description": "Creation timestamp."
                 },
+                "created_by": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PrincipalSummary",
+                      "description": "The person who created this identity by hand, when one did."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "deleted_at": {
                   "type": [
                     "string",
@@ -72143,7 +72869,7 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/PrincipalSummary",
-                      "description": "Effective human owner summary derived from the principal lineage."
+                      "description": "Effective human owner summary derived from the principal lineage.\nOnly people have one: agent, application and organization identities\nhang off the organization principal."
                     },
                     {
                       "type": "null"
@@ -74184,11 +74910,11 @@
       },
       "PrincipalKind": {
         "type": "string",
-        "description": "Class of principal that can hold permissions or own resources. `system`\nis reserved for platform-internal callers and is never minted via the\npublic API.",
+        "description": "Class of principal that can hold permissions or own resources. The one\n`organization` principal per org is the root that non-person identities\n(agents, applications, the organization identity) hang off; it is never\nminted via the public API.",
         "enum": [
           "user",
           "actor",
-          "system"
+          "organization"
         ]
       },
       "PrincipalSummary": {
@@ -80746,14 +81472,16 @@
           },
           "deferred": {
             "type": "boolean",
-            "description": "Whether the server's tools are listed only when the model asks for\nthem through tool search (`false`, the default, lists them at turn\nstart)."
+            "description": "Whether the server's tools are listed only when the model asks for\nthem through tool search (`false`, the default, lists them at turn\nstart).",
+            "example": true
           },
           "description": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Searchable server context supplied by its attachment or catalog. It is\nmetadata, not an instruction or a credential."
+            "description": "Searchable server context supplied by its attachment or catalog. It is\nmetadata, not an instruction or a credential.",
+            "example": "Issue tracker tools"
           },
           "elicitation_policy": {
             "$ref": "#/components/schemas/McpElicitationPolicy",
@@ -80779,6 +81507,11 @@
               "type": "string"
             }
           },
+          "native_tool_names": {
+            "type": "boolean",
+            "description": "Controller-owned injected servers may retain native model tool names.\nEvery call still routes to its exact namespaced MCP operation.",
+            "example": false
+          },
           "oauth_provider_id": {
             "type": [
               "string",
@@ -80792,7 +81525,8 @@
           },
           "tool_discovery": {
             "type": "boolean",
-            "description": "Whether to discover tool definitions live from this server."
+            "description": "Whether to discover tool definitions live from this server.",
+            "example": true
           },
           "tool_labels": {
             "type": "object",
@@ -80819,7 +81553,8 @@
           },
           "url": {
             "type": "string",
-            "description": "URL of the remote MCP server endpoint. Required for HTTP transport;\nempty/ignored for stdio."
+            "description": "URL of the remote MCP server endpoint. Required for HTTP transport;\nempty/ignored for stdio.",
+            "example": "https://mcp.example.com/mcp"
           },
           "use": {
             "oneOf": [
@@ -84836,6 +85571,20 @@
           }
         }
       },
+      "StartActorLinkRequest": {
+        "type": "object",
+        "description": "Which kind of account to start linking.",
+        "required": [
+          "provider"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "`github` or `slack`.",
+            "example": "slack"
+          }
+        }
+      },
       "StartSetupRequest": {
         "type": "object",
         "description": "Current revision and acknowledgement required to start a configured installation.",
@@ -87055,7 +87804,7 @@
             "description": "Tool may take significant time to complete (> ~5s typical).\nUseful for clients to show progress indicators and set timeouts."
           },
           "metadata": {
-            "description": "Host-owned annotations that core does not interpret.\n\nThe typed hints above are the vocabulary core itself reasons about. This\nis the escape hatch for everything a *host* wants to carry alongside a\ntool — risk tiers for an approval UI, presentation hints, an embedder's\nrouting keys — without adding a field to core for each one. Core reads\nnothing here and no driver sends it to a provider; it travels with the\ndefinition so a consumer sees it at the point of decision (e.g. a\n`PreToolUseHook` gating on what the tool declared).\n\nThe schema belongs to whoever writes it. Never put credentials or other\nsensitive payload here: like the rest of the definition, it is persisted\nand surfaced to clients."
+            "description": "Host-owned annotations that core does not interpret.\n\nThe typed hints above are the vocabulary core itself reasons about. This\nis the escape hatch for everything a *host* wants to carry alongside a\ntool — risk tiers for an approval UI, presentation hints, an embedder's\nrouting keys — without adding a field to core for each one. Core reads\nnothing here and no driver sends it to a provider; it travels with the\ndefinition so a consumer sees it at the point of decision (e.g. a\n`BeforeToolHook` gating on what the tool declared).\n\nThe schema belongs to whoever writes it. Never put credentials or other\nsensitive payload here: like the rest of the definition, it is persisted\nand surfaced to clients."
           },
           "narration_noun": {
             "type": [
@@ -96457,6 +97206,12 @@
         "description": "Prefixed identifier with 'harness' prefix",
         "example": "harness_01933b5a000070008000000000000001",
         "pattern": "^harness_[0-9a-f]{32}$"
+      },
+      "identityId": {
+        "type": "string",
+        "description": "Prefixed identifier with 'identity' prefix",
+        "example": "identity_01933b5a000070008000000000000001",
+        "pattern": "^identity_[0-9a-f]{32}$"
       },
       "messageId": {
         "type": "string",
