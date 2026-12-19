@@ -72,7 +72,7 @@ from everruns_sdk.models import (
 )
 from everruns_sdk.sse import EventStream, StreamOptions
 
-DEFAULT_BASE_URL = "https://app.everruns.com/api"
+DEFAULT_BASE_URL = "http://localhost:9300/api"
 
 #: Request header carrying a change reason; the server records it in the
 #: changed entity's history.

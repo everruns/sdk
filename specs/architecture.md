@@ -119,7 +119,7 @@ Reference: https://doc.rust-lang.org/reference/attributes/type_system.html#the-n
 
 ## Platform namespace
 
-The `Everruns` platform client keeps its configured base URL (normally
-`https://app.everruns.com/api`) and appends `/v1/platform` to resource paths.
+The `Everruns` platform client keeps its configured base URL (such as
+`http://localhost:9300/api`) and appends `/v1/platform` to resource paths.
 SSE uses the same prefix. `AgentClient` continues using the caller-provided
 agent URL directly; its execution paths and credentials do not change.

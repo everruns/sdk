@@ -6,7 +6,7 @@ use crate::models::*;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
 use url::Url;
 
-const DEFAULT_BASE_URL: &str = "https://app.everruns.com/api";
+const DEFAULT_BASE_URL: &str = "http://localhost:9300/api";
 
 /// Request header carrying a change reason. The server records it in the
 /// changed entity's history.
@@ -1765,7 +1765,7 @@ mod tests {
         let client = Everruns::builder().api_key("test_key").build().unwrap();
         assert_eq!(
             client.url("/agents").as_str(),
-            "https://app.everruns.com/api/v1/platform/agents"
+            "http://localhost:9300/api/v1/platform/agents"
         );
     }
 

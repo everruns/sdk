@@ -18,7 +18,7 @@ import { AgentClient } from "@everruns/sdk";
 
 // Reads EVERRUNS_AGENT_URL and EVERRUNS_AGENT_KEY
 const agent = new AgentClient();
-// or: new AgentClient({ agentUrl: "https://app.everruns.com/api/v1/channels/apichan_...", credential: "evr_ak_..." })
+// or: new AgentClient({ agentUrl: "https://everruns.example.com/api/v1/channels/apichan_...", credential: "evr_ak_..." })
 
 // One call: creates a session, sends the message, waits for the turn
 console.log(await agent.run("What can you do?"));
@@ -31,7 +31,7 @@ console.log(await alice.run("Where is my order?"));
 const { access_token } = await alice.runtimeToken();
 // ...then, in the browser:
 const browser = new AgentClient({
-  agentUrl: "https://app.everruns.com/api/v1/channels/apichan_...",
+  agentUrl: "https://everruns.example.com/api/v1/channels/apichan_...",
   credential: access_token,
 });
 ```

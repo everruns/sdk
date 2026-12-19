@@ -2,7 +2,7 @@
 
 Run against a real agent API channel:
 
-    export EVERRUNS_AGENT_URL=https://app.everruns.com/api/v1/channels/<channel_id>
+    export EVERRUNS_AGENT_URL=https://everruns.example.com/api/v1/channels/<channel_id>
     export EVERRUNS_AGENT_KEY=evr_ak_...
     uv run python examples/agent.py "What can you do?"
 """

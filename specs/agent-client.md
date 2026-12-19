@@ -23,7 +23,7 @@ The same routes and shapes are served by the everruns server
 
 | Parameter | Env variable | Description |
 |---|---|---|
-| `agent_url` | `EVERRUNS_AGENT_URL` | Agent base URL, e.g. `https://app.everruns.com/api/v1/channels/apichan_…` |
+| `agent_url` | `EVERRUNS_AGENT_URL` | Agent base URL, e.g. `https://everruns.example.com/api/v1/channels/apichan_…` |
 | `credential` | `EVERRUNS_AGENT_KEY` | Bearer credential: agent key, runtime token, or IdP/PAT token |
 | `end_user` | (none) | Optional. Sent as `End-User` on every request (needs a key holding `end_user`) |
 

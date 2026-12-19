@@ -47,7 +47,7 @@ class AgentClient:
 
     Args:
         agent_url: Agent base URL, e.g.
-            ``https://app.everruns.com/api/v1/channels/apichan_...``
+            ``https://everruns.example.com/api/v1/channels/apichan_...``
             (falls back to the ``EVERRUNS_AGENT_URL`` env var).
         credential: Bearer credential: agent key, runtime token, or IdP/PAT
             token (falls back to the ``EVERRUNS_AGENT_KEY`` env var).

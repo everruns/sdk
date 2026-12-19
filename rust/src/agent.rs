@@ -84,7 +84,7 @@ pub struct AgentClientBuilder {
 }
 
 impl AgentClientBuilder {
-    /// Set the agent base URL, e.g. `https://app.everruns.com/api/v1/channels/apichan_...`.
+    /// Set the agent base URL, e.g. `https://everruns.example.com/api/v1/channels/apichan_...`.
     pub fn agent_url(mut self, agent_url: impl Into<String>) -> Self {
         self.agent_url = Some(agent_url.into());
         self
