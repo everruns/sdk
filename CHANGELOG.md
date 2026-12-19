@@ -4,6 +4,7 @@
 
 ### Highlights
 
+- **Breaking:** the default base URL is now a local Platform, `http://localhost:9300/api` (what `everruns docker up` serves), instead of app.everruns.com. Set `EVERRUNS_API_URL` or pass a base URL for any other deployment.
 - Message reactions in the Rust, Python, and TypeScript SDKs: `react`, `unreact`, and `reactions` on the messages client and on `AgentClient`. Emoji are percent-encoded into the request path; custom emoji use `:name:`.
 
 ## [0.3.1] - 2026-10-11

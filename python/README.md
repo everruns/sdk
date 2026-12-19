@@ -44,7 +44,7 @@ asyncio.run(main())
 ```
 
 The same client works against the Everruns server
-(`https://app.everruns.com/api/v1/channels/<channel_id>`) and a serve app.
+(`https://everruns.example.com/api/v1/channels/<channel_id>`) and a serve app.
 
 The management client below (`Everruns`) is for managing Everruns (agents,
 harnesses, workspaces) with a personal access token. Calling an agent through its
