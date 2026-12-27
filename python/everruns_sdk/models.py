@@ -109,6 +109,7 @@ class BudgetCheckResult(BaseModel):
     error_code: Optional[str] = None
     error_fields: Optional[dict[str, Any]] = None
     message: Optional[str] = None
+    steer: Optional[str] = None
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -155,6 +156,7 @@ class CapabilityInfo(BaseModel):
     docs_slug: Optional[str] = None
     feature_flag: Optional[str] = None
     features: Optional[list[str]] = Field(default_factory=list)
+    follows_model: Optional[bool] = None
     harness_count: Optional[int] = None
     icon: Optional[str] = None
     id: str
@@ -162,10 +164,12 @@ class CapabilityInfo(BaseModel):
     is_mcp: bool = False
     is_skill: bool = False
     localizations: Optional[dict[str, Any]] = None
+    locked: Optional[bool] = None
     name: str
     risk_level: Optional[Any] = None
     status: str
     system_prompt: Optional[str] = None
+    tier: Optional[Any] = None
     tool_definitions: Optional[list[dict[str, Any]]] = Field(default_factory=list)
 
     model_config = ConfigDict(populate_by_name=True)
@@ -307,8 +311,7 @@ class CreateAgentRequest(BaseModel):
     default_model_id: Optional[str] = None
     description: Optional[str] = None
     display_name: Optional[str] = None
-    harness_id: Optional[str] = None
-    harness_name: Optional[str] = None
+    harness: Optional[str] = None
     id: Optional[str] = None
     identity_id: Optional[str] = None
     initial_files: Optional[list[InitialFile]] = Field(default_factory=list)
@@ -359,29 +362,6 @@ class CreateFileRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
-class CreateHarnessRequest(BaseModel):
-    """Request to create a new harness"""
-
-    capabilities: Optional[list[AgentCapabilityConfig]] = Field(default_factory=list)
-    default_model_id: Optional[str] = None
-    description: Optional[str] = None
-    display_name: Optional[str] = None
-    embedder_metadata: Optional[dict[str, str]] = None
-    initial_files: Optional[list[InitialFile]] = Field(default_factory=list)
-    intro_markdown: Optional[str] = None
-    localizations: Optional[Any] = None
-    mcp_servers: Optional[Any] = Field(default=None, alias="mcpServers")
-    name: str
-    network_access: Optional[NetworkAccessList] = None
-    parent_harness_id: Optional[str] = None
-    short_description: Optional[str] = None
-    starters: Optional[list[Any]] = Field(default_factory=list)
-    system_prompt: Optional[str] = None
-    tags: Optional[list[str]] = Field(default_factory=list)
-
-    model_config = ConfigDict(populate_by_name=True)
-
-
 class CreateMemoryFileRequest(BaseModel):
     content: Optional[str] = None
     encoding: Optional[str] = None
@@ -421,8 +401,7 @@ class CreateSessionRequest(BaseModel):
     agent_name: Optional[str] = None
     capabilities: Optional[list[AgentCapabilityConfig]] = Field(default_factory=list)
     goal: Optional[str] = None
-    harness_id: Optional[str] = None
-    harness_name: Optional[str] = None
+    harness: Optional[str] = None
     hints: Optional[dict[str, Any]] = None
     identity_id: Optional[str] = None
     initial_files: Optional[list[InitialFile]] = Field(default_factory=list)
@@ -685,22 +664,6 @@ class Harness(BaseModel):
     system_prompt: Optional[str] = None
     tags: Optional[list[str]] = Field(default_factory=list)
     updated_at: str
-
-    model_config = ConfigDict(populate_by_name=True)
-
-
-class HarnessExample(BaseModel):
-    """A read-only harness example defined in code, adoptable as an org harness."""
-
-    capabilities: list[AgentCapabilityConfig]
-    description: str
-    dev_only: bool
-    display_name: str
-    icon: Optional[str] = None
-    localizations: Any
-    name: str
-    parent_name: Optional[str] = None
-    tags: list[str]
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -1276,30 +1239,6 @@ class UpdateFileRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
-class UpdateHarnessRequest(BaseModel):
-    """Request to update a harness. Only provided fields will be updated."""
-
-    capabilities: Optional[list[AgentCapabilityConfig]] = None
-    default_model_id: Optional[str] = None
-    description: Optional[str] = None
-    display_name: Optional[str] = None
-    embedder_metadata: Optional[dict[str, str]] = None
-    initial_files: Optional[list[InitialFile]] = None
-    intro_markdown: Optional[str] = None
-    localizations: Optional[Any] = None
-    mcp_servers: Optional[Any] = Field(default=None, alias="mcpServers")
-    name: Optional[str] = None
-    network_access: Optional[NetworkAccessList] = None
-    parent_harness_id: Optional[str] = None
-    short_description: Optional[str] = None
-    starters: Optional[list[Any]] = None
-    status: Optional[HarnessStatus] = None
-    system_prompt: Optional[str] = None
-    tags: Optional[list[str]] = None
-
-    model_config = ConfigDict(populate_by_name=True)
-
-
 class UpdateMemoryFileRequest(BaseModel):
     content: Optional[str] = None
     encoding: Optional[str] = None
@@ -1343,7 +1282,7 @@ class AnalyzeAgentRequest(BaseModel):
 
     agent_id: Optional[str] = None
     capabilities: Optional[list[AgentCapabilityConfig]] = Field(default_factory=list)
-    harness_id: Optional[Any] = None
+    harness: Optional[str] = None
     initial_files: Optional[list[InitialFile]] = Field(default_factory=list)
     mcp_servers: Optional[Any] = Field(default=None, alias="mcpServers")
     system_prompt: str
@@ -1427,10 +1366,6 @@ def generate_agent_id() -> str:
     return f"agent_{secrets.token_hex(16)}"
 
 
-def generate_harness_id() -> str:
-    return f"harness_{secrets.token_hex(16)}"
-
-
 _ADDRESSABLE_NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _ADDRESSABLE_NAME_MAX_LENGTH = 64
 
@@ -1444,7 +1379,7 @@ def _validate_addressable_name(name: str, *, label: str) -> str:
 
 
 def validate_harness_name(name: str) -> str:
-    return _validate_addressable_name(name, label="harness_name")
+    return _validate_addressable_name(name, label="harness")
 
 
 def validate_agent_name(name: str) -> str:
@@ -1488,7 +1423,6 @@ CostTier.model_rebuild()
 CreateAgentRequest.model_rebuild()
 CreateBudgetRequest.model_rebuild()
 CreateFileRequest.model_rebuild()
-CreateHarnessRequest.model_rebuild()
 CreateMemoryFileRequest.model_rebuild()
 CreateMemoryRequest.model_rebuild()
 CreateMessageRequest.model_rebuild()
@@ -1512,7 +1446,6 @@ GuardrailsDryRunHit.model_rebuild()
 GuardrailsDryRunRequest.model_rebuild()
 GuardrailsDryRunResponse.model_rebuild()
 Harness.model_rebuild()
-HarnessExample.model_rebuild()
 HealthCheckCaseResult.model_rebuild()
 HealthCheckRun.model_rebuild()
 HealthCheckSummary.model_rebuild()
@@ -1549,7 +1482,6 @@ ToolDefinition.model_rebuild()
 TopUpRequest.model_rebuild()
 UpdateBudgetRequest.model_rebuild()
 UpdateFileRequest.model_rebuild()
-UpdateHarnessRequest.model_rebuild()
 UpdateMemoryFileRequest.model_rebuild()
 UpdateMemoryRequest.model_rebuild()
 UpdateWorkspaceRequest.model_rebuild()

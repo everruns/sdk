@@ -25,9 +25,6 @@ import {
   GuardrailsDryRunResponse,
   GrepResult,
   Harness,
-  CreateHarnessRequest,
-  UpdateHarnessRequest,
-  HarnessExample,
   HealthCheckRun,
   LedgerEntry,
   Message,
@@ -468,11 +465,8 @@ class SessionsClient {
    * harnesses, workspaces) with a personal access token.
    */
   async create(request: CreateSessionRequest = {}): Promise<Session> {
-    if (request.harnessId && request.harnessName) {
-      throw new Error("Cannot specify both harnessId and harnessName");
-    }
-    if (request.harnessName) {
-      validateHarnessName(request.harnessName);
+    if (request.harness) {
+      validateHarnessName(request.harness);
     }
     if (request.agentId && request.agentName) {
       throw new Error("Cannot specify both agentId and agentName");
@@ -481,11 +475,8 @@ class SessionsClient {
       validateAgentName(request.agentName);
     }
     const body: Record<string, unknown> = {};
-    if (request.harnessId) {
-      body.harness_id = request.harnessId;
-    }
-    if (request.harnessName) {
-      body.harness_name = request.harnessName;
+    if (request.harness) {
+      body.harness = request.harness;
     }
     if (request.agentId) {
       body.agent_id = request.agentId;
@@ -867,49 +858,18 @@ class CapabilitiesClient {
   }
 }
 
+/** Read-only client for the harness presets agents run on. */
 class HarnessesClient {
   constructor(private readonly client: Everruns) {}
 
-  /** List harnesses. */
+  /** List the harness presets. */
   async list(): Promise<ListResponse<Harness>> {
     return this.client.fetch("/harnesses");
   }
 
-  /** Search harnesses by query. */
-  async search(query: string): Promise<ListResponse<Harness>> {
-    return this.client.fetch(`/harnesses?search=${encodeURIComponent(query)}`);
-  }
-
-  /** Get a harness by ID. */
-  async get(id: string): Promise<Harness> {
-    return this.client.fetch(`/harnesses/${id}`);
-  }
-
-  /** Create a new harness. */
-  async create(request: CreateHarnessRequest): Promise<Harness> {
-    validateHarnessName(request.name);
-    return this.client.fetch("/harnesses", {
-      method: "POST",
-      body: JSON.stringify(toHarnessBody(request)),
-    });
-  }
-
-  /** Update a harness. Only provided fields are updated. */
-  async update(id: string, request: UpdateHarnessRequest): Promise<Harness> {
-    return this.client.fetch(`/harnesses/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(toHarnessBody(request)),
-    });
-  }
-
-  /** Delete a harness. */
-  async delete(id: string): Promise<void> {
-    await this.client.fetch(`/harnesses/${id}`, { method: "DELETE" });
-  }
-
-  /** List built-in harness examples. */
-  async listExamples(): Promise<HarnessExample[]> {
-    return this.client.fetch("/harness-examples");
+  /** Get a harness preset by name (e.g. `worker`). */
+  async get(name: string): Promise<Harness> {
+    return this.client.fetch(`/harnesses/${encodeURIComponent(name)}`);
   }
 }
 
@@ -1368,11 +1328,8 @@ class ConnectionsClient {
 
 /** Build the JSON body for agent creation from a CreateAgentRequest. */
 function validateAgentHarness(request: CreateAgentRequest): void {
-  if (request.harnessId && request.harnessName) {
-    throw new Error("Cannot specify both harnessId and harnessName");
-  }
-  if (request.harnessName) {
-    validateHarnessName(request.harnessName);
+  if (request.harness) {
+    validateHarnessName(request.harness);
   }
 }
 
@@ -1402,60 +1359,11 @@ function toAgentBody(request: CreateAgentRequest): Record<string, unknown> {
       is_readonly: file.isReadonly,
     }));
   }
-  if (request.harnessId !== undefined) {
-    body.harness_id = request.harnessId;
-  }
-  if (request.harnessName !== undefined) {
-    body.harness_name = request.harnessName;
+  if (request.harness !== undefined) {
+    body.harness = request.harness;
   }
   if (request.parallelToolCalls !== undefined) {
     body.parallel_tool_calls = request.parallelToolCalls;
-  }
-  return body;
-}
-
-/** Build the JSON body for harness create/update from a camelCase request. */
-function toHarnessBody(
-  request: CreateHarnessRequest | UpdateHarnessRequest,
-): Record<string, unknown> {
-  const body: Record<string, unknown> = {};
-  if (request.name !== undefined) {
-    body.name = request.name;
-  }
-  if (request.systemPrompt !== undefined) {
-    body.system_prompt = request.systemPrompt;
-  }
-  if (request.displayName !== undefined) {
-    body.display_name = request.displayName;
-  }
-  if (request.description !== undefined) {
-    body.description = request.description;
-  }
-  if (request.defaultModelId !== undefined) {
-    body.default_model_id = request.defaultModelId;
-  }
-  if (request.capabilities !== undefined) {
-    body.capabilities = request.capabilities;
-  }
-  if (request.initialFiles != null) {
-    body.initial_files = request.initialFiles.map((file) => ({
-      path: file.path,
-      content: file.content,
-      encoding: file.encoding,
-      is_readonly: file.isReadonly,
-    }));
-  }
-  if (request.networkAccess !== undefined) {
-    body.network_access = request.networkAccess;
-  }
-  if (request.parentHarnessId !== undefined) {
-    body.parent_harness_id = request.parentHarnessId;
-  }
-  if (request.tags !== undefined) {
-    body.tags = request.tags;
-  }
-  if ("status" in request && request.status !== undefined) {
-    body.status = request.status;
   }
   return body;
 }

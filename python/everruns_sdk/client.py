@@ -25,7 +25,6 @@ from everruns_sdk.models import (
     ContentPart,
     Controls,
     CreateAgentRequest,
-    CreateHarnessRequest,
     CreateMemoryFileRequest,
     CreateMemoryRequest,
     CreateMessageRequest,
@@ -39,8 +38,6 @@ from everruns_sdk.models import (
     GuardrailsDryRunRequest,
     GuardrailsDryRunResponse,
     Harness,
-    HarnessExample,
-    HarnessStatus,
     HealthCheckRun,
     InitialFile,
     LedgerEntry,
@@ -53,7 +50,6 @@ from everruns_sdk.models import (
     MessageInput,
     MessageReactions,
     ModelWithProvider,
-    NetworkAccessList,
     ReactionChange,
     ResourceStats,
     ResumeSessionResponse,
@@ -62,7 +58,6 @@ from everruns_sdk.models import (
     SubmitToolResultsRequest,
     SubmitToolResultsResponse,
     ToolDefinition,
-    UpdateHarnessRequest,
     UpdateMemoryFileRequest,
     UpdateMemoryRequest,
     UpdateWorkspaceRequest,
@@ -435,8 +430,7 @@ class AgentsClient:
         capabilities: Optional[list[AgentCapabilityConfig]] = None,
         tools: Optional[list[ToolDefinition]] = None,
         initial_files: Optional[list[InitialFile]] = None,
-        harness_id: Optional[str] = None,
-        harness_name: Optional[str] = None,
+        harness: Optional[str] = None,
         parallel_tool_calls: Optional[bool] = None,
     ) -> Agent:
         """Create a new agent with a server-assigned ID.
@@ -453,31 +447,23 @@ class AgentsClient:
             capabilities: Capabilities to enable.
             tools: Client-side tools to expose to the agent.
             initial_files: Starter files copied into each new session for this agent.
-            harness_id: Harness ID (format: ``harness_<32-hex>``). Optional;
-                server defaults to the Generic harness if omitted.
-            harness_name: Human-readable harness name (e.g. ``generic``,
-                ``deep-research``). Preferred over ``harness_id``.
-                Must match ``[a-z0-9]+(-[a-z0-9]+)*``, max 64 characters.
-                Cannot be used together with ``harness_id``.
+            harness: Harness preset the agent runs on: ``base``, ``conversation``,
+                ``worker`` or ``coding``. Server defaults to ``base`` if omitted.
             parallel_tool_calls: Whether the agent may issue tool calls in parallel.
 
         Raises:
-            ValueError: If ``name`` fails validation, if both ``harness_id`` and
-                ``harness_name`` are provided, or if ``harness_name`` fails validation.
+            ValueError: If ``name`` or ``harness`` fails validation.
         """
         validate_agent_name(name)
-        if harness_id is not None and harness_name is not None:
-            raise ValueError("Cannot specify both harness_id and harness_name")
-        if harness_name is not None:
-            validate_harness_name(harness_name)
+        if harness is not None:
+            validate_harness_name(harness)
         req = CreateAgentRequest(
             name=name,
             display_name=display_name,
             system_prompt=system_prompt,
             description=description,
             default_model_id=default_model_id,
-            harness_id=harness_id,
-            harness_name=harness_name,
+            harness=harness,
             parallel_tool_calls=parallel_tool_calls,
             tags=tags or [],
             capabilities=capabilities or [],
@@ -500,8 +486,7 @@ class AgentsClient:
         capabilities: Optional[list[AgentCapabilityConfig]] = None,
         tools: Optional[list[ToolDefinition]] = None,
         initial_files: Optional[list[InitialFile]] = None,
-        harness_id: Optional[str] = None,
-        harness_name: Optional[str] = None,
+        harness: Optional[str] = None,
         parallel_tool_calls: Optional[bool] = None,
     ) -> Agent:
         """Create or update an agent with a client-supplied ID (upsert).
@@ -522,23 +507,16 @@ class AgentsClient:
             capabilities: Capabilities to enable.
             tools: Client-side tools to expose to the agent.
             initial_files: Starter files copied into each new session for this agent.
-            harness_id: Harness ID (format: ``harness_<32-hex>``). Optional;
-                server defaults to the Generic harness if omitted.
-            harness_name: Human-readable harness name (e.g. ``generic``,
-                ``deep-research``). Preferred over ``harness_id``.
-                Must match ``[a-z0-9]+(-[a-z0-9]+)*``, max 64 characters.
-                Cannot be used together with ``harness_id``.
+            harness: Harness preset the agent runs on: ``base``, ``conversation``,
+                ``worker`` or ``coding``. Server defaults to ``base`` if omitted.
             parallel_tool_calls: Whether the agent may issue tool calls in parallel.
 
         Raises:
-            ValueError: If ``name`` fails validation, if both ``harness_id`` and
-                ``harness_name`` are provided, or if ``harness_name`` fails validation.
+            ValueError: If ``name`` or ``harness`` fails validation.
         """
         validate_agent_name(name)
-        if harness_id is not None and harness_name is not None:
-            raise ValueError("Cannot specify both harness_id and harness_name")
-        if harness_name is not None:
-            validate_harness_name(harness_name)
+        if harness is not None:
+            validate_harness_name(harness)
         req = CreateAgentRequest(
             id=id,
             name=name,
@@ -546,8 +524,7 @@ class AgentsClient:
             system_prompt=system_prompt,
             description=description,
             default_model_id=default_model_id,
-            harness_id=harness_id,
-            harness_name=harness_name,
+            harness=harness,
             parallel_tool_calls=parallel_tool_calls,
             tags=tags or [],
             capabilities=capabilities or [],
@@ -569,8 +546,7 @@ class AgentsClient:
         capabilities: Optional[list[AgentCapabilityConfig]] = None,
         tools: Optional[list[ToolDefinition]] = None,
         initial_files: Optional[list[InitialFile]] = None,
-        harness_id: Optional[str] = None,
-        harness_name: Optional[str] = None,
+        harness: Optional[str] = None,
         parallel_tool_calls: Optional[bool] = None,
     ) -> Agent:
         """Create or update an agent by name (upsert).
@@ -589,31 +565,23 @@ class AgentsClient:
             capabilities: Capabilities to enable.
             tools: Client-side tools to expose to the agent.
             initial_files: Starter files copied into each new session for this agent.
-            harness_id: Harness ID (format: ``harness_<32-hex>``). Optional;
-                server defaults to the Generic harness if omitted.
-            harness_name: Human-readable harness name (e.g. ``generic``,
-                ``deep-research``). Preferred over ``harness_id``.
-                Must match ``[a-z0-9]+(-[a-z0-9]+)*``, max 64 characters.
-                Cannot be used together with ``harness_id``.
+            harness: Harness preset the agent runs on: ``base``, ``conversation``,
+                ``worker`` or ``coding``. Server defaults to ``base`` if omitted.
             parallel_tool_calls: Whether the agent may issue tool calls in parallel.
 
         Raises:
-            ValueError: If ``name`` fails validation, if both ``harness_id`` and
-                ``harness_name`` are provided, or if ``harness_name`` fails validation.
+            ValueError: If ``name`` or ``harness`` fails validation.
         """
         validate_agent_name(name)
-        if harness_id is not None and harness_name is not None:
-            raise ValueError("Cannot specify both harness_id and harness_name")
-        if harness_name is not None:
-            validate_harness_name(harness_name)
+        if harness is not None:
+            validate_harness_name(harness)
         req = CreateAgentRequest(
             name=name,
             display_name=display_name,
             system_prompt=system_prompt,
             description=description,
             default_model_id=default_model_id,
-            harness_id=harness_id,
-            harness_name=harness_name,
+            harness=harness,
             parallel_tool_calls=parallel_tool_calls,
             tags=tags or [],
             capabilities=capabilities or [],
@@ -707,9 +675,8 @@ class SessionsClient:
 
     async def create(
         self,
-        harness_id: Optional[str] = None,
         *,
-        harness_name: Optional[str] = None,
+        harness: Optional[str] = None,
         agent_id: Optional[str] = None,
         agent_name: Optional[str] = None,
         title: Optional[str] = None,
@@ -730,12 +697,8 @@ class SessionsClient:
             Emits a ``DeprecationWarning`` once per process.
 
         Args:
-            harness_id: Harness ID (format: ``harness_<32-hex>``). Optional;
-                server defaults to the Generic harness if omitted.
-            harness_name: Human-readable harness name (e.g. ``generic``,
-                ``deep-research``). Preferred over ``harness_id``.
-                Must match ``[a-z0-9]+(-[a-z0-9]+)*``, max 64 characters.
-                Cannot be used together with ``harness_id``.
+            harness: Harness preset the agent runs on: ``base``, ``conversation``,
+                ``worker`` or ``coding``. Server defaults to ``base`` if omitted.
             agent_id: Agent ID (optional).
             agent_name: Human-readable agent name. Preferred over ``agent_id``.
                 Must match ``[a-z0-9]+(-[a-z0-9]+)*``, max 64 characters.
@@ -750,22 +713,18 @@ class SessionsClient:
             initial_files: Starter files copied into the session workspace.
 
         Raises:
-            ValueError: If both ``harness_id`` and ``harness_name`` are provided,
-                if both ``agent_id`` and ``agent_name`` are provided, or if
-                ``harness_name`` or ``agent_name`` fails validation.
+            ValueError: If both ``agent_id`` and ``agent_name`` are provided, or if
+                ``harness`` or ``agent_name`` fails validation.
         """
         _warn_agent_call_deprecated("sessions.create")
-        if harness_id is not None and harness_name is not None:
-            raise ValueError("Cannot specify both harness_id and harness_name")
-        if harness_name is not None:
-            validate_harness_name(harness_name)
+        if harness is not None:
+            validate_harness_name(harness)
         if agent_id is not None and agent_name is not None:
             raise ValueError("Cannot specify both agent_id and agent_name")
         if agent_name is not None:
             validate_agent_name(agent_name)
         req = CreateSessionRequest(
-            harness_id=harness_id,
-            harness_name=harness_name,
+            harness=harness,
             agent_id=agent_id,
             agent_name=agent_name,
             title=title,
@@ -1693,136 +1652,20 @@ class ConnectionsClient:
 
 
 class HarnessesClient:
-    """Client for harness operations."""
+    """Read-only client for the harness presets agents run on."""
 
     def __init__(self, client: Everruns):
         self._client = client
 
     async def list(self) -> list[Harness]:
-        """List all harnesses."""
+        """List the harness presets."""
         resp = await self._client._get("/harnesses")
         return [Harness(**h) for h in resp.get("data", [])]
 
-    async def search(self, query: str) -> list[Harness]:
-        """List harnesses matching a search query.
-
-        Args:
-            query: Case-insensitive name/description search.
-        """
-        path = _with_query("/harnesses", {"search": query})
-        resp = await self._client._get(path)
-        return [Harness(**h) for h in resp.get("data", [])]
-
-    async def get(self, id: str) -> Harness:
-        """Get a harness by ID."""
-        resp = await self._client._get(f"/harnesses/{id}")
+    async def get(self, name: str) -> Harness:
+        """Get a harness preset by name (e.g. ``worker``)."""
+        resp = await self._client._get(f"/harnesses/{quote(name, safe='')}")
         return Harness(**resp)
-
-    async def create(
-        self,
-        name: str,
-        system_prompt: str,
-        *,
-        display_name: Optional[str] = None,
-        description: Optional[str] = None,
-        default_model_id: Optional[str] = None,
-        capabilities: Optional[list[AgentCapabilityConfig]] = None,
-        initial_files: Optional[list[InitialFile]] = None,
-        network_access: Optional[NetworkAccessList] = None,
-        parent_harness_id: Optional[str] = None,
-        tags: Optional[list[str]] = None,
-    ) -> Harness:
-        """Create a new harness with a server-assigned ID.
-
-        Args:
-            name: Addressable name, unique per org
-                (format: ``[a-z0-9]+(-[a-z0-9]+)*``, max 64 chars).
-            system_prompt: System prompt defining harness behavior.
-            display_name: Human-readable display name shown in UI.
-            description: Human-readable description.
-            default_model_id: Default LLM model ID.
-            capabilities: Capabilities to enable.
-            initial_files: Starter files copied into each new session for this harness.
-            network_access: Network access list controlling reachable hosts/URLs.
-            parent_harness_id: Parent harness ID to inherit configuration from.
-            tags: Tags for organizing harnesses.
-
-        Raises:
-            ValueError: If ``name`` fails validation.
-        """
-        validate_harness_name(name)
-        req = CreateHarnessRequest(
-            name=name,
-            system_prompt=system_prompt,
-            display_name=display_name,
-            description=description,
-            default_model_id=default_model_id,
-            network_access=network_access,
-            parent_harness_id=parent_harness_id,
-            capabilities=capabilities or [],
-            initial_files=initial_files or [],
-            tags=tags or [],
-        )
-        resp = await self._client._post("/harnesses", req.model_dump(exclude_none=True))
-        return Harness(**resp)
-
-    async def update(
-        self,
-        id: str,
-        *,
-        name: Optional[str] = None,
-        system_prompt: Optional[str] = None,
-        display_name: Optional[str] = None,
-        description: Optional[str] = None,
-        default_model_id: Optional[str] = None,
-        capabilities: Optional[list[AgentCapabilityConfig]] = None,
-        initial_files: Optional[list[InitialFile]] = None,
-        network_access: Optional[NetworkAccessList] = None,
-        parent_harness_id: Optional[str] = None,
-        tags: Optional[list[str]] = None,
-        status: Optional[HarnessStatus] = None,
-    ) -> Harness:
-        """Update a harness. Only provided fields are updated.
-
-        Args:
-            id: Harness ID.
-            name: Addressable name, unique per org
-                (format: ``[a-z0-9]+(-[a-z0-9]+)*``, max 64 chars).
-            system_prompt: System prompt defining harness behavior.
-            display_name: Human-readable display name shown in UI.
-            description: Human-readable description.
-            default_model_id: Default LLM model ID.
-            capabilities: Capabilities to enable.
-            initial_files: Starter files copied into each new session for this harness.
-            network_access: Network access list controlling reachable hosts/URLs.
-            parent_harness_id: Parent harness ID to inherit configuration from.
-            tags: Tags for organizing harnesses.
-            status: Harness status (``active``, ``archived``, ``deleted``).
-        """
-        req = UpdateHarnessRequest(
-            name=name,
-            system_prompt=system_prompt,
-            display_name=display_name,
-            description=description,
-            default_model_id=default_model_id,
-            capabilities=capabilities,
-            initial_files=initial_files,
-            network_access=network_access,
-            parent_harness_id=parent_harness_id,
-            tags=tags,
-            status=status,
-        )
-        resp = await self._client._patch(f"/harnesses/{id}", req.model_dump(exclude_none=True))
-        return Harness(**resp)
-
-    async def delete(self, id: str) -> None:
-        """Delete (archive) a harness."""
-        await self._client._delete(f"/harnesses/{id}")
-
-    async def list_examples(self) -> list[HarnessExample]:
-        """List built-in harness examples."""
-        resp = await self._client._get("/harness-examples")
-        return [HarnessExample(**e) for e in resp]
 
 
 class ModelsClient:

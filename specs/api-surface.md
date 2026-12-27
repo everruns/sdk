@@ -44,27 +44,16 @@ Agent create/update payloads also support optional `initial_files` starter files
 
 #### Harness Ownership
 
-Each agent owns a harness. Agent create/update payloads accept harness identification via one of two mutually-exclusive parameters (same rules as sessions):
-
-- **`harness_name`** (preferred): human-readable name like `generic` or `deep-research`. Must match `[a-z0-9]+(-[a-z0-9]+)*`, max 64 chars. Client-side validated.
-- **`harness_id`**: opaque ID (format: `harness_<32-hex>`). Use `generate_harness_id()` to create one.
-
-If neither is provided on create, the server defaults to the org's `generic` harness. Providing both raises a client-side validation error. Agent responses expose the resolved `harness_id`. A session created from an agent (no explicit harness) runs on the agent's harness.
+Each agent runs on a harness preset. Agent create/update payloads accept an optional `harness`: one of `base`, `conversation`, `worker`, `coding`. The SDK checks only the name format (`[a-z0-9]+(-[a-z0-9]+)*`, max 64 chars); the server decides which presets exist and defaults to `base`. Agent responses expose the resolved `harness_id`. A session created from an agent (no explicit harness) runs on the agent's harness.
 
 Agent create/update also accept optional `parallel_tool_calls`.
 
 ### Harnesses
 
-Harnesses are the reusable runtime configuration that agents and sessions reference. The SDK exposes discovery and management so callers can pick a harness by id/name for `harness_id`/`harness_name`.
+Harnesses are presets defined in Everruns code. The SDK lists and reads them; there is no create, update or delete.
 
-- `GET /v1/platform/harnesses` - List harnesses (supports `search` query param)
-- `GET /v1/platform/harnesses/{id}` - Get harness
-- `POST /v1/platform/harnesses` - Create harness (plain create; `name` is an addressable slug, client-validated)
-- `PATCH /v1/platform/harnesses/{id}` - Update harness
-- `DELETE /v1/platform/harnesses/{id}` - Archive harness
-- `GET /v1/platform/harness-examples` - List built-in harness examples
-
-Not exposed (admin/advisory): `POST /v1/platform/harnesses/import`, `POST /v1/platform/harnesses/preview`, `POST /v1/platform/harnesses/{id}/copy`, `GET /v1/platform/harnesses/{id}/stats`, `GET /v1/platform/harnesses/check-name`, `GET /v1/platform/harnesses/config`.
+- `GET /v1/platform/harnesses` - List harness presets
+- `GET /v1/platform/harnesses/{harness}` - Get a preset by name
 
 ### Models
 
@@ -76,7 +65,7 @@ Read-only discovery so callers can choose a `default_model_id`.
 Not exposed (org admin): `PATCH`/`DELETE /v1/platform/models/{id}`, `GET /v1/platform/models/config`.
 
 ### Sessions
-- `POST /v1/platform/sessions` - Create session (harness_id optional, defaults to Generic harness)
+- `POST /v1/platform/sessions` - Create session (`harness` optional, defaults to the agent's harness, then `base`)
 - `GET /v1/platform/sessions` - List sessions (supports `search` query param)
   Request supports optional `agent_id` search filtering.
 - `GET /v1/platform/sessions/{id}` - Get session
@@ -89,14 +78,7 @@ Not exposed (org admin): `PATCH`/`DELETE /v1/platform/models/{id}`, `GET /v1/pla
 
 #### Harness Identification
 
-Sessions accept harness identification via one of two parameters (mutually exclusive):
-
-- **`harness_name`** (preferred): Human-readable name like `generic` or `deep-research`.
-  Must match `[a-z0-9]+(-[a-z0-9]+)*`, max 64 characters. Client-side validated.
-- **`harness_id`**: Opaque ID (format: `harness_<32-hex>`). Use `generate_harness_id()` to create one.
-
-If neither is provided, the server defaults to the Generic harness.
-Providing both `harness_id` and `harness_name` raises a client-side validation error.
+Sessions accept an optional `harness` preset name, with the same rules as agents.
 
 Agent is optional on session creation; sessions can run without an agent. The agent is identified by one of two mutually-exclusive parameters:
 

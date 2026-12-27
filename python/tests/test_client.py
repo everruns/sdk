@@ -13,7 +13,6 @@ from everruns_sdk import (
     ContentPart,
     Everruns,
     InitialFile,
-    NetworkAccessList,
     ValidationError,
 )
 
@@ -366,24 +365,24 @@ def test_create_session_request_with_capabilities():
     from everruns_sdk.models import AgentCapabilityConfig, CreateSessionRequest
 
     req = CreateSessionRequest(
-        harness_id="harness_abc123",
+        harness="worker",
         agent_id="agent_123",
         capabilities=[AgentCapabilityConfig(ref="current_time")],
     )
     data = req.model_dump(exclude_none=True)
-    assert data["harness_id"] == "harness_abc123"
+    assert data["harness"] == "worker"
     assert data["agent_id"] == "agent_123"
     assert len(data["capabilities"]) == 1
     assert data["capabilities"][0]["ref"] == "current_time"
 
 
 def test_create_session_request_without_agent():
-    """Test CreateSessionRequest without agent_id or harness_id."""
+    """Test CreateSessionRequest without agent_id or harness."""
     from everruns_sdk.models import CreateSessionRequest
 
     req = CreateSessionRequest()
     data = req.model_dump(exclude_none=True)
-    assert "harness_id" not in data
+    assert "harness" not in data
     assert "agent_id" not in data
 
 
@@ -392,7 +391,7 @@ def test_create_session_request_with_tags():
     from everruns_sdk.models import CreateSessionRequest
 
     req = CreateSessionRequest(
-        harness_id="harness_abc123",
+        harness="worker",
         tags=["debug", "urgent"],
     )
     data = req.model_dump(exclude_none=True)
@@ -522,26 +521,6 @@ def test_generate_agent_id_unique():
     assert id1 != id2
 
 
-def test_generate_harness_id_format():
-    """Test generate_harness_id returns proper format."""
-    from everruns_sdk import generate_harness_id
-
-    harness_id = generate_harness_id()
-    assert harness_id.startswith("harness_")
-    hex_part = harness_id[len("harness_") :]
-    assert len(hex_part) == 32
-    int(hex_part, 16)  # validates it's valid hex
-
-
-def test_generate_harness_id_unique():
-    """Test generate_harness_id returns unique values."""
-    from everruns_sdk import generate_harness_id
-
-    id1 = generate_harness_id()
-    id2 = generate_harness_id()
-    assert id1 != id2
-
-
 def test_validate_harness_name_valid():
     """Test validate_harness_name accepts valid names."""
     from everruns_sdk import validate_harness_name
@@ -579,25 +558,14 @@ def test_validate_harness_name_invalid_pattern():
         validate_harness_name("")
 
 
-def test_create_session_request_with_harness_name():
-    """Test CreateSessionRequest serialization with harness_name."""
+def test_create_session_request_with_harness():
+    """Test CreateSessionRequest serialization with harness."""
     from everruns_sdk.models import CreateSessionRequest
 
-    req = CreateSessionRequest(harness_name="deep-research")
+    req = CreateSessionRequest(harness="worker")
     data = req.model_dump(exclude_none=True)
-    assert data["harness_name"] == "deep-research"
+    assert data["harness"] == "worker"
     assert "harness_id" not in data
-
-
-def test_create_session_request_harness_name_and_id_both():
-    """Test that both harness_id and harness_name can be set on the model."""
-    from everruns_sdk.models import CreateSessionRequest
-
-    # Both can be set on the model (validation is in the client)
-    req = CreateSessionRequest(harness_id="harness_abc", harness_name="generic")
-    data = req.model_dump(exclude_none=True)
-    assert "harness_id" in data
-    assert "harness_name" in data
 
 
 def test_validate_agent_name_valid():
@@ -2209,39 +2177,20 @@ def _agent_response(**overrides):
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_create_agent_with_harness_id():
-    """agents.create includes harness_id in the request body."""
-    route = respx.post("http://localhost:9300/api/v1/platform/agents").mock(
-        return_value=httpx.Response(201, json=_agent_response(harness_id="harness_abc"))
-    )
-
-    client = Everruns(api_key="evr_test_key")
-    try:
-        await client.agents.create("helper", "You are helpful.", harness_id="harness_abc")
-    finally:
-        await client.close()
-
-    body = json.loads(route.calls[0].request.content)
-    assert body["harness_id"] == "harness_abc"
-    assert "harness_name" not in body
-
-
-@pytest.mark.asyncio
-@respx.mock
-async def test_create_agent_with_harness_name():
-    """agents.create includes harness_name in the request body."""
+async def test_create_agent_with_harness():
+    """agents.create includes harness in the request body."""
     route = respx.post("http://localhost:9300/api/v1/platform/agents").mock(
         return_value=httpx.Response(201, json=_agent_response())
     )
 
     client = Everruns(api_key="evr_test_key")
     try:
-        await client.agents.create("helper", "You are helpful.", harness_name="deep-research")
+        await client.agents.create("helper", "You are helpful.", harness="worker")
     finally:
         await client.close()
 
     body = json.loads(route.calls[0].request.content)
-    assert body["harness_name"] == "deep-research"
+    assert body["harness"] == "worker"
     assert "harness_id" not in body
 
 
@@ -2265,36 +2214,20 @@ async def test_create_agent_with_parallel_tool_calls():
 
 
 @pytest.mark.asyncio
-async def test_create_agent_harness_id_and_name_both_raises():
-    """agents.create rejects passing both harness_id and harness_name."""
-    client = Everruns(api_key="evr_test_key")
-    try:
-        with pytest.raises(ValueError, match="Cannot specify both harness_id and harness_name"):
-            await client.agents.create(
-                "helper",
-                "You are helpful.",
-                harness_id="harness_abc",
-                harness_name="generic",
-            )
-    finally:
-        await client.close()
-
-
-@pytest.mark.asyncio
-async def test_create_agent_invalid_harness_name_raises():
-    """agents.create validates harness_name."""
+async def test_create_agent_invalid_harness_raises():
+    """agents.create validates harness."""
     client = Everruns(api_key="evr_test_key")
     try:
         with pytest.raises(ValueError, match="must match pattern"):
-            await client.agents.create("helper", "You are helpful.", harness_name="Bad_Name")
+            await client.agents.create("helper", "You are helpful.", harness="Bad_Name")
     finally:
         await client.close()
 
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_apply_agent_with_harness_name():
-    """agents.apply includes harness_name in the request body."""
+async def test_apply_agent_with_harness():
+    """agents.apply includes harness in the request body."""
     route = respx.post("http://localhost:9300/api/v1/platform/agents").mock(
         return_value=httpx.Response(201, json=_agent_response())
     )
@@ -2305,31 +2238,15 @@ async def test_apply_agent_with_harness_name():
             "agent_00000000000000000000000000000000",
             "helper",
             "You are helpful.",
-            harness_name="deep-research",
+            harness="worker",
             parallel_tool_calls=False,
         )
     finally:
         await client.close()
 
     body = json.loads(route.calls[0].request.content)
-    assert body["harness_name"] == "deep-research"
+    assert body["harness"] == "worker"
     assert body["parallel_tool_calls"] is False
-
-
-@pytest.mark.asyncio
-async def test_apply_by_name_harness_id_and_name_both_raises():
-    """agents.apply_by_name rejects passing both harness_id and harness_name."""
-    client = Everruns(api_key="evr_test_key")
-    try:
-        with pytest.raises(ValueError, match="Cannot specify both harness_id and harness_name"):
-            await client.agents.apply_by_name(
-                "helper",
-                "You are helpful.",
-                harness_id="harness_abc",
-                harness_name="generic",
-            )
-    finally:
-        await client.close()
 
 
 @pytest.mark.asyncio
@@ -2429,11 +2346,11 @@ def test_create_agent_request_with_harness_and_parallel():
     req = CreateAgentRequest(
         name="helper",
         system_prompt="You are helpful.",
-        harness_name="deep-research",
+        harness="worker",
         parallel_tool_calls=True,
     )
     data = req.model_dump(exclude_none=True)
-    assert data["harness_name"] == "deep-research"
+    assert data["harness"] == "worker"
     assert data["parallel_tool_calls"] is True
     assert "harness_id" not in data
 
@@ -2463,8 +2380,8 @@ def test_models_subclient():
 
 _HARNESS_JSON = {
     "id": "harness_abc123",
-    "name": "deep-research",
-    "display_name": "Deep Research",
+    "name": "worker",
+    "display_name": "Worker",
     "description": "Research harness",
     "system_prompt": "You research.",
     "status": "active",
@@ -2494,153 +2411,25 @@ async def test_harnesses_list():
     assert route.called
     assert len(harnesses) == 1
     assert harnesses[0].id == "harness_abc123"
-    assert harnesses[0].name == "deep-research"
-
-
-@pytest.mark.asyncio
-@respx.mock
-async def test_harnesses_search():
-    route = respx.get("http://localhost:9300/api/v1/platform/harnesses?search=research").mock(
-        return_value=httpx.Response(
-            200,
-            json={"data": [_HARNESS_JSON], "total": 1, "offset": 0, "limit": 0},
-        )
-    )
-
-    client = Everruns(api_key="evr_test_key")
-    try:
-        harnesses = await client.harnesses.search("research")
-    finally:
-        await client.close()
-
-    assert route.called
-    assert harnesses[0].name == "deep-research"
+    assert harnesses[0].name == "worker"
 
 
 @pytest.mark.asyncio
 @respx.mock
 async def test_harnesses_get():
-    route = respx.get("http://localhost:9300/api/v1/platform/harnesses/harness_abc123").mock(
+    route = respx.get("http://localhost:9300/api/v1/platform/harnesses/worker").mock(
         return_value=httpx.Response(200, json=_HARNESS_JSON)
     )
 
     client = Everruns(api_key="evr_test_key")
     try:
-        harness = await client.harnesses.get("harness_abc123")
+        harness = await client.harnesses.get("worker")
     finally:
         await client.close()
 
     assert route.called
     assert harness.id == "harness_abc123"
     assert harness.status == "active"
-
-
-@pytest.mark.asyncio
-@respx.mock
-async def test_harnesses_create():
-    route = respx.post("http://localhost:9300/api/v1/platform/harnesses").mock(
-        return_value=httpx.Response(201, json=_HARNESS_JSON)
-    )
-
-    client = Everruns(api_key="evr_test_key")
-    try:
-        harness = await client.harnesses.create(
-            "deep-research",
-            "You research.",
-            display_name="Deep Research",
-            description="Research harness",
-            capabilities=[],
-            network_access=NetworkAccessList(allowed=["example.com"]),
-            tags=["research"],
-        )
-    finally:
-        await client.close()
-
-    assert harness.id == "harness_abc123"
-    body = json.loads(route.calls.last.request.content)
-    assert body["name"] == "deep-research"
-    assert body["system_prompt"] == "You research."
-    assert body["display_name"] == "Deep Research"
-    assert body["network_access"] == {"allowed": ["example.com"], "blocked": []}
-    assert body["tags"] == ["research"]
-
-
-@pytest.mark.asyncio
-@respx.mock
-async def test_harnesses_create_validates_name():
-    client = Everruns(api_key="evr_test_key")
-    try:
-        with pytest.raises(ValueError):
-            await client.harnesses.create("Invalid Name", "prompt")
-    finally:
-        await client.close()
-
-
-@pytest.mark.asyncio
-@respx.mock
-async def test_harnesses_update():
-    route = respx.patch("http://localhost:9300/api/v1/platform/harnesses/harness_abc123").mock(
-        return_value=httpx.Response(200, json=_HARNESS_JSON)
-    )
-
-    client = Everruns(api_key="evr_test_key")
-    try:
-        harness = await client.harnesses.update(
-            "harness_abc123",
-            description="Updated",
-            status="archived",
-        )
-    finally:
-        await client.close()
-
-    assert harness.id == "harness_abc123"
-    body = json.loads(route.calls.last.request.content)
-    assert body == {"description": "Updated", "status": "archived"}
-
-
-@pytest.mark.asyncio
-@respx.mock
-async def test_harnesses_delete():
-    route = respx.delete("http://localhost:9300/api/v1/platform/harnesses/harness_abc123").mock(
-        return_value=httpx.Response(204)
-    )
-
-    client = Everruns(api_key="evr_test_key")
-    try:
-        result = await client.harnesses.delete("harness_abc123")
-    finally:
-        await client.close()
-
-    assert route.called
-    assert result is None
-
-
-@pytest.mark.asyncio
-@respx.mock
-async def test_harnesses_list_examples():
-    example_json = {
-        "name": "deep-research",
-        "display_name": "Deep Research",
-        "description": "Research harness",
-        "localizations": {},
-        "dev_only": False,
-        "capabilities": [{"ref": "web_search"}],
-        "tags": ["research"],
-    }
-    route = respx.get("http://localhost:9300/api/v1/platform/harness-examples").mock(
-        return_value=httpx.Response(200, json=[example_json])
-    )
-
-    client = Everruns(api_key="evr_test_key")
-    try:
-        examples = await client.harnesses.list_examples()
-    finally:
-        await client.close()
-
-    assert route.called
-    assert len(examples) == 1
-    assert examples[0].name == "deep-research"
-    assert examples[0].dev_only is False
 
 
 _MODEL_JSON = {
