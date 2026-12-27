@@ -4,7 +4,6 @@ import { Everruns, encodeChangeReason } from "../src/client.js";
 import { NotFoundError, ValidationError } from "../src/errors.js";
 import {
   generateAgentId,
-  generateHarnessId,
   validateAgentName,
   validateHarnessName,
   extractToolCalls,
@@ -1001,36 +1000,36 @@ describe("CreateAgentRequest with tools", () => {
 });
 
 describe("CreateSessionRequest", () => {
-  it("should include harness_id and capabilities in request body", () => {
+  it("should include harness and capabilities in request body", () => {
     const request: CreateSessionRequest = {
-      harnessId: "harness_abc123",
+      harness: "worker",
       agentId: "agent_123",
       capabilities: [{ ref: "current_time" }],
     };
 
     const body = JSON.stringify({
-      harness_id: request.harnessId,
+      harness: request.harness,
       agent_id: request.agentId,
       capabilities: request.capabilities,
     });
     const parsed = JSON.parse(body);
 
-    expect(parsed.harness_id).toBe("harness_abc123");
+    expect(parsed.harness).toBe("worker");
     expect(parsed.agent_id).toBe("agent_123");
     expect(parsed.capabilities).toHaveLength(1);
     expect(parsed.capabilities[0].ref).toBe("current_time");
   });
 
-  it("should work without agentId or harnessId (both optional)", () => {
+  it("should work without agentId or harness (both optional)", () => {
     const request: CreateSessionRequest = {};
-    expect(request.harnessId).toBeUndefined();
+    expect(request.harness).toBeUndefined();
     expect(request.agentId).toBeUndefined();
     expect(request.capabilities).toBeUndefined();
   });
 
   it("should include tags", () => {
     const request: CreateSessionRequest = {
-      harnessId: "harness_abc123",
+      harness: "worker",
       tags: ["debug", "urgent"],
     };
     expect(request.tags).toEqual(["debug", "urgent"]);
@@ -1053,26 +1052,6 @@ describe("generateAgentId", () => {
   it("should generate unique ids", () => {
     const id1 = generateAgentId();
     const id2 = generateAgentId();
-    expect(id1).not.toBe(id2);
-  });
-});
-
-describe("generateHarnessId", () => {
-  it("should return id with harness_ prefix", () => {
-    const id = generateHarnessId();
-    expect(id.startsWith("harness_")).toBe(true);
-  });
-
-  it("should have 32 hex characters after prefix", () => {
-    const id = generateHarnessId();
-    const hex = id.slice("harness_".length);
-    expect(hex).toHaveLength(32);
-    expect(/^[0-9a-f]{32}$/.test(hex)).toBe(true);
-  });
-
-  it("should generate unique ids", () => {
-    const id1 = generateHarnessId();
-    const id2 = generateHarnessId();
     expect(id1).not.toBe(id2);
   });
 });
@@ -1110,21 +1089,12 @@ describe("validateHarnessName", () => {
   });
 });
 
-describe("CreateSessionRequest with harnessName", () => {
-  it("should include harnessName in request interface", () => {
+describe("CreateSessionRequest with harness", () => {
+  it("should include harness in request interface", () => {
     const request: CreateSessionRequest = {
-      harnessName: "deep-research",
+      harness: "worker",
     };
-    expect(request.harnessName).toBe("deep-research");
-    expect(request.harnessId).toBeUndefined();
-  });
-
-  it("should work with harnessId only (backward compat)", () => {
-    const request: CreateSessionRequest = {
-      harnessId: "harness_abc123",
-    };
-    expect(request.harnessId).toBe("harness_abc123");
-    expect(request.harnessName).toBeUndefined();
+    expect(request.harness).toBe("worker");
   });
 });
 
@@ -1178,7 +1148,7 @@ describe("Agents create/apply with harness fields (EVE-686)", () => {
     });
   }
 
-  it("should carry harness_id and parallel_tool_calls in create body", async () => {
+  it("should carry harness in create body", async () => {
     const fetchMock = agentFetchMock();
     vi.stubGlobal("fetch", fetchMock);
     const client = new Everruns({ apiKey: "evr_test_key" });
@@ -1186,34 +1156,11 @@ describe("Agents create/apply with harness fields (EVE-686)", () => {
     await client.agents.create({
       name: "customer-support",
       systemPrompt: "You are helpful.",
-      harnessId: "harness_abc",
-      parallelToolCalls: true,
+      harness: "worker",
     });
 
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body).toMatchObject({
-      name: "customer-support",
-      system_prompt: "You are helpful.",
-      harness_id: "harness_abc",
-      parallel_tool_calls: true,
-    });
-    expect(body.harness_name).toBeUndefined();
-  });
-
-  it("should carry harness_name in create body", async () => {
-    const fetchMock = agentFetchMock();
-    vi.stubGlobal("fetch", fetchMock);
-    const client = new Everruns({ apiKey: "evr_test_key" });
-
-    await client.agents.create({
-      name: "customer-support",
-      systemPrompt: "You are helpful.",
-      harnessName: "deep-research",
-    });
-
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body).toMatchObject({ harness_name: "deep-research" });
-    expect(body.harness_id).toBeUndefined();
+    expect(body).toMatchObject({ harness: "worker" });
   });
 
   it("should carry parallel_tool_calls false in create body", async () => {
@@ -1239,60 +1186,36 @@ describe("Agents create/apply with harness fields (EVE-686)", () => {
     await client.agents.apply("agent_deadbeef", {
       name: "customer-support",
       systemPrompt: "You are helpful.",
-      harnessName: "deep-research",
+      harness: "worker",
       parallelToolCalls: true,
     });
 
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body).toMatchObject({
       id: "agent_deadbeef",
-      harness_name: "deep-research",
+      harness: "worker",
       parallel_tool_calls: true,
     });
   });
 
-  it("should reject specifying both harnessId and harnessName on create", async () => {
+  it("should reject invalid harness on create", async () => {
     const client = new Everruns({ apiKey: "evr_test_key" });
     await expect(
       client.agents.create({
         name: "customer-support",
         systemPrompt: "You are helpful.",
-        harnessId: "harness_abc",
-        harnessName: "deep-research",
-      }),
-    ).rejects.toThrow("Cannot specify both harnessId and harnessName");
-  });
-
-  it("should reject specifying both harnessId and harnessName on apply", async () => {
-    const client = new Everruns({ apiKey: "evr_test_key" });
-    await expect(
-      client.agents.apply("agent_deadbeef", {
-        name: "customer-support",
-        systemPrompt: "You are helpful.",
-        harnessId: "harness_abc",
-        harnessName: "deep-research",
-      }),
-    ).rejects.toThrow("Cannot specify both harnessId and harnessName");
-  });
-
-  it("should reject invalid harnessName on create", async () => {
-    const client = new Everruns({ apiKey: "evr_test_key" });
-    await expect(
-      client.agents.create({
-        name: "customer-support",
-        systemPrompt: "You are helpful.",
-        harnessName: "Invalid_Name",
+        harness: "Invalid_Name",
       }),
     ).rejects.toThrow("must match pattern");
   });
 
-  it("should reject invalid harnessName on applyByName", async () => {
+  it("should reject invalid harness on applyByName", async () => {
     const client = new Everruns({ apiKey: "evr_test_key" });
     await expect(
       client.agents.applyByName({
         name: "customer-support",
         systemPrompt: "You are helpful.",
-        harnessName: "Invalid_Name",
+        harness: "Invalid_Name",
       }),
     ).rejects.toThrow("must match pattern");
   });
@@ -2464,9 +2387,9 @@ describe("Session budget shortcuts", () => {
 describe("HarnessesClient", () => {
   const harnessJson = {
     id: "harness_123",
-    name: "deep-research",
-    display_name: "Deep Research",
-    system_prompt: "Do deep research.",
+    name: "worker",
+    display_name: "Worker",
+    system_prompt: "Do the work.",
     default_model_id: "mod_1",
     status: "active",
     created_at: "2026-07-01T00:00:00Z",
@@ -2497,29 +2420,7 @@ describe("HarnessesClient", () => {
     );
   });
 
-  it("should search harnesses", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        data: [harnessJson],
-        total: 1,
-        offset: 0,
-        limit: 25,
-      }),
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const client = new Everruns({ apiKey: "evr_test_key" });
-    await client.harnesses.search("deep research");
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:9300/api/v1/platform/harnesses?search=deep%20research",
-      expect.objectContaining({ headers: expect.any(Object) }),
-    );
-  });
-
-  it("should get a harness by ID", async () => {
+  it("should get a harness by name", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -2528,155 +2429,16 @@ describe("HarnessesClient", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const client = new Everruns({ apiKey: "evr_test_key" });
-    const harness = await client.harnesses.get("harness_123");
+    const harness = await client.harnesses.get("worker");
 
     expect(harness.id).toBe("harness_123");
     // Response fields resolve from the snake_case wire (regression guard for #99).
-    expect(harness.system_prompt).toBe("Do deep research.");
-    expect(harness.display_name).toBe("Deep Research");
+    expect(harness.system_prompt).toBe("Do the work.");
+    expect(harness.display_name).toBe("Worker");
     expect(harness.default_model_id).toBe("mod_1");
     expect(harness.created_at).toBe("2026-07-01T00:00:00Z");
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:9300/api/v1/platform/harnesses/harness_123",
-      expect.objectContaining({ headers: expect.any(Object) }),
-    );
-  });
-
-  it("should create a harness with a snake_case body", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 201,
-      json: async () => harnessJson,
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const client = new Everruns({ apiKey: "evr_test_key" });
-    await client.harnesses.create({
-      name: "deep-research",
-      systemPrompt: "You research deeply.",
-      displayName: "Deep Research",
-      description: "A research harness",
-      defaultModelId: "model_123",
-      capabilities: [{ ref: "web_search" }],
-      initialFiles: [
-        {
-          path: "/workspace/README.md",
-          content: "# hi\n",
-          encoding: "text",
-          isReadonly: true,
-        },
-      ],
-      networkAccess: { allowed: ["example.com"] },
-      parentHarnessId: "harness_parent",
-      tags: ["research"],
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:9300/api/v1/platform/harnesses",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({
-          name: "deep-research",
-          system_prompt: "You research deeply.",
-          display_name: "Deep Research",
-          description: "A research harness",
-          default_model_id: "model_123",
-          capabilities: [{ ref: "web_search" }],
-          initial_files: [
-            {
-              path: "/workspace/README.md",
-              content: "# hi\n",
-              encoding: "text",
-              is_readonly: true,
-            },
-          ],
-          network_access: { allowed: ["example.com"] },
-          parent_harness_id: "harness_parent",
-          tags: ["research"],
-        }),
-      }),
-    );
-  });
-
-  it("should reject an invalid harness name on create", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-
-    const client = new Everruns({ apiKey: "evr_test_key" });
-    await expect(
-      client.harnesses.create({ name: "Invalid_Name" }),
-    ).rejects.toThrow("must match pattern");
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("should update a harness with a snake_case body", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => harnessJson,
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const client = new Everruns({ apiKey: "evr_test_key" });
-    await client.harnesses.update("harness_123", {
-      displayName: "Renamed",
-      defaultModelId: "model_456",
-      status: "archived",
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:9300/api/v1/platform/harnesses/harness_123",
-      expect.objectContaining({
-        method: "PATCH",
-        body: JSON.stringify({
-          display_name: "Renamed",
-          default_model_id: "model_456",
-          status: "archived",
-        }),
-      }),
-    );
-  });
-
-  it("should delete a harness", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 204,
-      json: async () => undefined,
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const client = new Everruns({ apiKey: "evr_test_key" });
-    await client.harnesses.delete("harness_123");
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:9300/api/v1/platform/harnesses/harness_123",
-      expect.objectContaining({ method: "DELETE" }),
-    );
-  });
-
-  it("should list harness examples", async () => {
-    const example = {
-      name: "deep-research",
-      display_name: "Deep Research",
-      description: "Research harness",
-      dev_only: false,
-      capabilities: [],
-      tags: ["research"],
-    };
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => [example],
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const client = new Everruns({ apiKey: "evr_test_key" });
-    const examples = await client.harnesses.listExamples();
-
-    expect(examples).toHaveLength(1);
-    expect(examples[0].name).toBe("deep-research");
-    expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:9300/api/v1/platform/harness-examples",
+      "http://localhost:9300/api/v1/platform/harnesses/worker",
       expect.objectContaining({ headers: expect.any(Object) }),
     );
   });

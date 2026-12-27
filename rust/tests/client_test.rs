@@ -1,10 +1,9 @@
 //! Integration tests for Everruns SDK
 
 use everruns_sdk::{
-    AnalyzeAgentRequest, ContentPart, CreateAgentRequest, CreateBudgetRequest,
-    CreateHarnessRequest, CreateMemoryRequest, CreateSessionRequest, Everruns,
-    GuardrailsDryRunRequest, HarnessStatus, HealthCheckStatus, InitialFile, TopUpRequest,
-    UpdateBudgetRequest, UpdateHarnessRequest,
+    AnalyzeAgentRequest, ContentPart, CreateAgentRequest, CreateBudgetRequest, CreateMemoryRequest,
+    CreateSessionRequest, Everruns, GuardrailsDryRunRequest, HarnessStatus, HealthCheckStatus,
+    InitialFile, TopUpRequest, UpdateBudgetRequest,
 };
 use std::sync::Mutex;
 use wiremock::{
@@ -286,52 +285,12 @@ async fn test_create_agent_with_initial_files() {
 }
 
 #[tokio::test]
-async fn test_create_agent_rejects_both_harness_id_and_harness_name() {
+async fn test_create_agent_rejects_invalid_harness() {
     let client = Everruns::new("evr_test_key").expect("client");
     let result = client
         .agents()
         .create_with_options(
-            CreateAgentRequest::new("customer-support", "You are helpful.")
-                .harness_id("harness_abc123")
-                .harness_name("deep-research"),
-        )
-        .await;
-
-    let err = result.expect_err("should reject conflicting harness fields");
-    assert!(
-        err.to_string()
-            .contains("Cannot specify both harness_id and harness_name")
-    );
-}
-
-#[tokio::test]
-async fn test_apply_agent_rejects_both_harness_id_and_harness_name() {
-    let client = Everruns::new("evr_test_key").expect("client");
-    let result = client
-        .agents()
-        .apply_with_options(
-            "agent_123",
-            CreateAgentRequest::new("customer-support", "You are helpful.")
-                .harness_id("harness_abc123")
-                .harness_name("deep-research"),
-        )
-        .await;
-
-    let err = result.expect_err("should reject conflicting harness fields");
-    assert!(
-        err.to_string()
-            .contains("Cannot specify both harness_id and harness_name")
-    );
-}
-
-#[tokio::test]
-async fn test_create_agent_rejects_invalid_harness_name() {
-    let client = Everruns::new("evr_test_key").expect("client");
-    let result = client
-        .agents()
-        .create_with_options(
-            CreateAgentRequest::new("customer-support", "You are helpful.")
-                .harness_name("Invalid Name"),
+            CreateAgentRequest::new("customer-support", "You are helpful.").harness("Invalid Name"),
         )
         .await;
 
@@ -369,7 +328,7 @@ async fn test_create_session_rejects_invalid_agent_name() {
 }
 
 #[tokio::test]
-async fn test_create_agent_serializes_harness_name_into_body() {
+async fn test_create_agent_serializes_harness_into_body() {
     let server = MockServer::start().await;
     let client = Everruns::with_base_url("evr_test_key", &server.uri()).expect("client");
 
@@ -378,7 +337,7 @@ async fn test_create_agent_serializes_harness_name_into_body() {
         .and(body_json(serde_json::json!({
             "name": "customer-support",
             "system_prompt": "You are helpful.",
-            "harness_name": "deep-research",
+            "harness": "worker",
             "parallel_tool_calls": true
         })))
         .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({
@@ -398,7 +357,7 @@ async fn test_create_agent_serializes_harness_name_into_body() {
         .agents()
         .create_with_options(
             CreateAgentRequest::new("customer-support", "You are helpful.")
-                .harness_name("deep-research")
+                .harness("worker")
                 .parallel_tool_calls(true),
         )
         .await
@@ -1921,8 +1880,8 @@ async fn test_session_export() {
 fn harness_json() -> serde_json::Value {
     serde_json::json!({
         "id": "harness_123",
-        "name": "deep-research",
-        "display_name": "Deep Research",
+        "name": "worker",
+        "display_name": "Worker",
         "description": "Research harness",
         "system_prompt": "You research deeply.",
         "capabilities": [],
@@ -1958,193 +1917,23 @@ async fn test_harnesses_list() {
 }
 
 #[tokio::test]
-async fn test_harnesses_search() {
-    let server = MockServer::start().await;
-    let client = Everruns::with_base_url("evr_test_key", &server.uri()).expect("client");
-
-    Mock::given(method("GET"))
-        .and(path("/v1/platform/harnesses"))
-        .and(query_param("search", "research"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "data": [harness_json()],
-            "total": 1,
-            "offset": 0,
-            "limit": 100
-        })))
-        .mount(&server)
-        .await;
-
-    let response = client
-        .harnesses()
-        .search("research")
-        .await
-        .expect("harnesses search");
-
-    assert_eq!(response.data.len(), 1);
-    assert_eq!(response.data[0].name, "deep-research");
-}
-
-#[tokio::test]
 async fn test_harnesses_get() {
     let server = MockServer::start().await;
     let client = Everruns::with_base_url("evr_test_key", &server.uri()).expect("client");
 
     Mock::given(method("GET"))
-        .and(path("/v1/platform/harnesses/harness_123"))
+        .and(path("/v1/platform/harnesses/worker"))
         .respond_with(ResponseTemplate::new(200).set_body_json(harness_json()))
         .mount(&server)
         .await;
 
-    let harness = client
-        .harnesses()
-        .get("harness_123")
-        .await
-        .expect("harness get");
+    let harness = client.harnesses().get("worker").await.expect("harness get");
 
     assert_eq!(harness.id, "harness_123");
     assert_eq!(
         harness.system_prompt.as_deref(),
         Some("You research deeply.")
     );
-}
-
-#[tokio::test]
-async fn test_harnesses_create() {
-    let server = MockServer::start().await;
-    let client = Everruns::with_base_url("evr_test_key", &server.uri()).expect("client");
-
-    Mock::given(method("POST"))
-        .and(path("/v1/platform/harnesses"))
-        .and(body_json(serde_json::json!({
-            "name": "deep-research",
-            "system_prompt": "You research deeply."
-        })))
-        .respond_with(ResponseTemplate::new(201).set_body_json(harness_json()))
-        .mount(&server)
-        .await;
-
-    let harness = client
-        .harnesses()
-        .create("deep-research", "You research deeply.")
-        .await
-        .expect("harness create");
-
-    assert_eq!(harness.id, "harness_123");
-}
-
-#[tokio::test]
-async fn test_harnesses_create_with_options() {
-    let server = MockServer::start().await;
-    let client = Everruns::with_base_url("evr_test_key", &server.uri()).expect("client");
-
-    Mock::given(method("POST"))
-        .and(path("/v1/platform/harnesses"))
-        .and(body_json(serde_json::json!({
-            "name": "deep-research",
-            "system_prompt": "You research deeply.",
-            "display_name": "Deep Research"
-        })))
-        .respond_with(ResponseTemplate::new(201).set_body_json(harness_json()))
-        .mount(&server)
-        .await;
-
-    let harness = client
-        .harnesses()
-        .create_with_options(
-            CreateHarnessRequest::new("deep-research")
-                .system_prompt("You research deeply.")
-                .display_name("Deep Research"),
-        )
-        .await
-        .expect("harness create with options");
-
-    assert_eq!(harness.name, "deep-research");
-}
-
-#[tokio::test]
-async fn test_harnesses_create_rejects_invalid_name() {
-    let client = Everruns::new("evr_test_key").expect("client");
-    let result = client
-        .harnesses()
-        .create("Invalid Name", "You research deeply.")
-        .await;
-
-    assert!(result.is_err());
-}
-
-#[tokio::test]
-async fn test_harnesses_update() {
-    let server = MockServer::start().await;
-    let client = Everruns::with_base_url("evr_test_key", &server.uri()).expect("client");
-
-    Mock::given(method("PATCH"))
-        .and(path("/v1/platform/harnesses/harness_123"))
-        .and(body_json(serde_json::json!({
-            "description": "Updated description"
-        })))
-        .respond_with(ResponseTemplate::new(200).set_body_json(harness_json()))
-        .mount(&server)
-        .await;
-
-    let harness = client
-        .harnesses()
-        .update(
-            "harness_123",
-            UpdateHarnessRequest::new().description("Updated description"),
-        )
-        .await
-        .expect("harness update");
-
-    assert_eq!(harness.id, "harness_123");
-}
-
-#[tokio::test]
-async fn test_harnesses_delete() {
-    let server = MockServer::start().await;
-    let client = Everruns::with_base_url("evr_test_key", &server.uri()).expect("client");
-
-    Mock::given(method("DELETE"))
-        .and(path("/v1/platform/harnesses/harness_123"))
-        .respond_with(ResponseTemplate::new(204))
-        .mount(&server)
-        .await;
-
-    client
-        .harnesses()
-        .delete("harness_123")
-        .await
-        .expect("harness delete");
-}
-
-#[tokio::test]
-async fn test_harnesses_list_examples() {
-    let server = MockServer::start().await;
-    let client = Everruns::with_base_url("evr_test_key", &server.uri()).expect("client");
-
-    Mock::given(method("GET"))
-        .and(path("/v1/platform/harness-examples"))
-        .respond_with(
-            ResponseTemplate::new(200).set_body_json(serde_json::json!([{
-                "name": "deep-research",
-                "display_name": "Deep Research",
-                "description": "Research harness",
-                "localizations": {},
-                "dev_only": false,
-                "capabilities": [],
-                "tags": ["research"]
-            }])),
-        )
-        .mount(&server)
-        .await;
-
-    let examples = client
-        .harnesses()
-        .list_examples()
-        .await
-        .expect("harness examples list");
-
-    assert_eq!(examples.len(), 1);
-    assert_eq!(examples[0].name, "deep-research");
 }
 
 // --- Model Tests ---

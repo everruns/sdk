@@ -5,8 +5,8 @@
 use everruns_sdk::{
     Agent, AgentCapabilityConfig, CapabilityInfo, CreateAgentRequest, CreateMessageRequest,
     CreateSessionRequest, Event, ExternalActor, InitialFile, ListResponse, Message, Session,
-    ToolDefinition, extract_tool_calls, generate_agent_id, generate_harness_id,
-    validate_agent_name, validate_harness_name,
+    ToolDefinition, extract_tool_calls, generate_agent_id, validate_agent_name,
+    validate_harness_name,
 };
 
 /// Test that ListResponse<Agent> can be serialized and deserialized (round-trip)
@@ -392,14 +392,14 @@ fn test_create_agent_request_without_capabilities() {
 #[test]
 fn test_create_session_request_with_capabilities() {
     let req = CreateSessionRequest::new()
-        .harness_id("harness_abc123")
+        .harness("worker")
         .agent_id("agent_123")
         .capabilities(vec![AgentCapabilityConfig::new("current_time")]);
 
     let serialized = serde_json::to_string(&req).expect("should serialize");
     let raw: serde_json::Value = serde_json::from_str(&serialized).unwrap();
 
-    assert_eq!(raw["harness_id"], "harness_abc123");
+    assert_eq!(raw["harness"], "worker");
     assert_eq!(raw["agent_id"], "agent_123");
     let caps = raw["capabilities"].as_array().unwrap();
     assert_eq!(caps.len(), 1);
@@ -413,7 +413,7 @@ fn test_create_session_request_without_agent_id() {
     let serialized = serde_json::to_string(&req).expect("should serialize");
     let raw: serde_json::Value = serde_json::from_str(&serialized).unwrap();
 
-    assert!(raw.get("harness_id").is_none());
+    assert!(raw.get("harness").is_none());
     assert!(raw.get("agent_id").is_none());
     assert!(!serialized.contains("capabilities"));
 }
@@ -422,13 +422,13 @@ fn test_create_session_request_without_agent_id() {
 #[test]
 fn test_create_session_request_with_tags() {
     let req = CreateSessionRequest::new()
-        .harness_id("harness_abc123")
+        .harness("worker")
         .tags(vec!["debug".to_string(), "urgent".to_string()]);
 
     let serialized = serde_json::to_string(&req).expect("should serialize");
     let raw: serde_json::Value = serde_json::from_str(&serialized).unwrap();
 
-    assert_eq!(raw["harness_id"], "harness_abc123");
+    assert_eq!(raw["harness"], "worker");
     let tags = raw["tags"].as_array().unwrap();
     assert_eq!(tags.len(), 2);
 }
@@ -514,30 +514,6 @@ fn test_create_agent_request_without_id() {
     );
 }
 
-/// Test generate_harness_id format
-#[test]
-fn test_generate_harness_id_format() {
-    let id = generate_harness_id();
-    assert!(
-        id.starts_with("harness_"),
-        "should start with harness_ prefix"
-    );
-    let hex_part = &id["harness_".len()..];
-    assert_eq!(hex_part.len(), 32, "hex part should be 32 chars");
-    assert!(
-        hex_part.chars().all(|c| c.is_ascii_hexdigit()),
-        "hex part should be valid hex"
-    );
-}
-
-/// Test generate_harness_id uniqueness
-#[test]
-fn test_generate_harness_id_unique() {
-    let id1 = generate_harness_id();
-    let id2 = generate_harness_id();
-    assert_ne!(id1, id2, "generated IDs should be unique");
-}
-
 /// Test validate_harness_name accepts valid names
 #[test]
 fn test_validate_harness_name_valid() {
@@ -573,24 +549,13 @@ fn test_validate_harness_name_invalid_patterns() {
     assert!(validate_harness_name("").is_err());
 }
 
-/// Test CreateSessionRequest serialization with harness_name
+/// Test CreateSessionRequest serialization with harness
 #[test]
-fn test_create_session_request_with_harness_name() {
-    let req = CreateSessionRequest::new().harness_name("deep-research");
+fn test_create_session_request_with_harness() {
+    let req = CreateSessionRequest::new().harness("worker");
     let serialized = serde_json::to_string(&req).expect("should serialize");
     let raw: serde_json::Value = serde_json::from_str(&serialized).unwrap();
-    assert_eq!(raw["harness_name"], "deep-research");
-    assert!(raw.get("harness_id").is_none());
-}
-
-/// Test CreateSessionRequest without harness_name omits it
-#[test]
-fn test_create_session_request_without_harness_name() {
-    let req = CreateSessionRequest::new().harness_id("harness_abc123");
-    let serialized = serde_json::to_string(&req).expect("should serialize");
-    let raw: serde_json::Value = serde_json::from_str(&serialized).unwrap();
-    assert_eq!(raw["harness_id"], "harness_abc123");
-    assert!(raw.get("harness_name").is_none());
+    assert_eq!(raw["harness"], "worker");
 }
 
 /// Test validate_agent_name accepts valid names
@@ -648,28 +613,13 @@ fn test_create_agent_request_without_display_name() {
     assert!(raw.get("display_name").is_none());
 }
 
-/// Test CreateAgentRequest serialization with harness_id and parallel_tool_calls
+/// Test CreateAgentRequest serialization with harness
 #[test]
-fn test_create_agent_request_with_harness_id_and_parallel_tool_calls() {
-    let req = CreateAgentRequest::new("customer-support", "You are helpful.")
-        .harness_id("harness_abc123")
-        .parallel_tool_calls(true);
+fn test_create_agent_request_with_harness() {
+    let req = CreateAgentRequest::new("customer-support", "You are helpful.").harness("worker");
     let serialized = serde_json::to_string(&req).expect("should serialize");
     let raw: serde_json::Value = serde_json::from_str(&serialized).unwrap();
-    assert_eq!(raw["harness_id"], "harness_abc123");
-    assert_eq!(raw["parallel_tool_calls"], true);
-    assert!(raw.get("harness_name").is_none());
-}
-
-/// Test CreateAgentRequest serialization with harness_name
-#[test]
-fn test_create_agent_request_with_harness_name() {
-    let req = CreateAgentRequest::new("customer-support", "You are helpful.")
-        .harness_name("deep-research");
-    let serialized = serde_json::to_string(&req).expect("should serialize");
-    let raw: serde_json::Value = serde_json::from_str(&serialized).unwrap();
-    assert_eq!(raw["harness_name"], "deep-research");
-    assert!(raw.get("harness_id").is_none());
+    assert_eq!(raw["harness"], "worker");
 }
 
 /// Test CreateAgentRequest omits harness/parallel fields when unset
@@ -678,8 +628,7 @@ fn test_create_agent_request_omits_harness_and_parallel_when_unset() {
     let req = CreateAgentRequest::new("customer-support", "You are helpful.");
     let serialized = serde_json::to_string(&req).expect("should serialize");
     let raw: serde_json::Value = serde_json::from_str(&serialized).unwrap();
-    assert!(raw.get("harness_id").is_none());
-    assert!(raw.get("harness_name").is_none());
+    assert!(raw.get("harness").is_none());
     assert!(raw.get("parallel_tool_calls").is_none());
 }
 

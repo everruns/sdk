@@ -64,7 +64,7 @@ async fn main() -> Result<(), everruns_sdk::Error> {
 
 ## Agent Harness
 
-Each agent owns a harness. Set it with `.harness_name(...)` (preferred) or `.harness_id(...)` (mutually exclusive) on `CreateAgentRequest`; omit both to default to the org's `generic` harness. A session created from the agent runs on the agent's harness.
+Each agent runs on a harness preset: `base`, `conversation`, `worker` or `coding`. Set it with `.harness(...)` on create or update; omit it to default to `base`. A session created from the agent runs on the agent's harness.
 
 ```rust
 use everruns_sdk::{CreateAgentRequest, CreateSessionRequest};
@@ -74,7 +74,7 @@ let agent = client
     .agents()
     .create_with_options(
         CreateAgentRequest::new("researcher", "You do deep research.")
-            .harness_name("deep-research"),
+            .harness("worker"),
     )
     .await?;
 
@@ -87,17 +87,12 @@ let session = client
 
 ## Harnesses & Models
 
-Discover and manage harnesses, and browse available models to choose a `default_model_id`.
+List the harness presets, and browse available models to choose a `default_model_id`.
 
 ```rust
-// Browse harnesses, then create one
-let harnesses = client.harnesses().list().await?; // or .search("research")
-let harness = client.harnesses().get(&harnesses.data[0].id).await?;
-let custom = client
-    .harnesses()
-    .create("my-harness", "Base instructions for every session.")
-    .await?;
-let examples = client.harnesses().list_examples().await?;
+// Browse harness presets
+let harnesses = client.harnesses().list().await?;
+let worker = client.harnesses().get("worker").await?;
 
 // List models to pick a default for an agent
 let models = client.models().list().await?;

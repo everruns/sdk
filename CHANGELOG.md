@@ -5,6 +5,8 @@
 ### Highlights
 
 - **Breaking:** the default base URL is now a local Platform, `http://localhost:9300/api` (what `everruns docker up` serves), instead of app.everruns.com. Set `EVERRUNS_API_URL` or pass a base URL for any other deployment.
+- **Breaking:** agents and sessions take one `harness` preset name (`base`, `conversation`, `worker` or `coding`) instead of `harness_id` / `harness_name`, matching the Platform API. The harnesses client is read-only: `list()` and `get(name)`. Create, update, delete, search, examples and `generate_harness_id` are gone, because the API no longer has them.
+- Rust lockfile updated past the h2, quinn, rustls, rustls-webpki, serde_json, tokio and url security advisories.
 - Message reactions in the Rust, Python, and TypeScript SDKs: `react`, `unreact`, and `reactions` on the messages client and on `AgentClient`. Emoji are percent-encoded into the request path; custom emoji use `:name:`.
 
 ## [0.3.1] - 2026-10-11

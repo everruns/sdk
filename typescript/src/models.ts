@@ -75,6 +75,7 @@ export interface BudgetCheckResult {
   error_code?: string | null;
   error_fields?: Record<string, unknown> | null;
   message?: string | null;
+  steer?: string | null;
 }
 
 /** Budget period configuration for recurring budgets. */
@@ -111,6 +112,7 @@ export interface CapabilityInfo {
   docs_slug?: string | null;
   feature_flag?: string | null;
   features?: string[];
+  follows_model?: boolean;
   harness_count?: number;
   icon?: string | null;
   id: string;
@@ -118,10 +120,12 @@ export interface CapabilityInfo {
   is_mcp?: boolean;
   is_skill?: boolean;
   localizations?: Record<string, unknown>;
+  locked?: boolean;
   name: string;
   risk_level?: unknown;
   status: string;
   system_prompt?: string | null;
+  tier?: unknown;
   tool_definitions?: Record<string, unknown>[];
 }
 
@@ -219,8 +223,7 @@ export interface CreateAgentRequest {
   model?: string | null;
   description?: string | null;
   displayName?: string | null;
-  harnessId?: string | null;
-  harnessName?: string | null;
+  harness?: string | null;
   id?: string | null;
   identityId?: string | null;
   initialFiles?: InitialFile[];
@@ -263,26 +266,6 @@ export interface CreateFileRequest {
   isReadonly?: boolean | null;
 }
 
-/** Request to create a new harness */
-export interface CreateHarnessRequest {
-  capabilities?: AgentCapabilityConfig[];
-  defaultModelId?: string | null;
-  description?: string | null;
-  displayName?: string | null;
-  embedderMetadata?: Record<string, string>;
-  initialFiles?: InitialFile[];
-  introMarkdown?: string | null;
-  localizations?: unknown;
-  mcpServers?: unknown;
-  name: string;
-  networkAccess?: NetworkAccessList | null;
-  parentHarnessId?: string | null;
-  shortDescription?: string | null;
-  starters?: unknown[];
-  systemPrompt?: string | null;
-  tags?: string[];
-}
-
 export interface CreateMemoryFileRequest {
   content?: string | null;
   encoding?: string | null;
@@ -317,8 +300,7 @@ export interface CreateSessionRequest {
   agentName?: string | null;
   capabilities?: AgentCapabilityConfig[];
   goal?: string | null;
-  harnessId?: string | null;
-  harnessName?: string | null;
+  harness?: string | null;
   hints?: Record<string, unknown> | null;
   identityId?: string | null;
   initialFiles?: InitialFile[];
@@ -517,19 +499,6 @@ export interface Harness {
   system_prompt?: string | null;
   tags?: string[];
   updated_at: string;
-}
-
-/** A read-only harness example defined in code, adoptable as an org harness. */
-export interface HarnessExample {
-  capabilities: AgentCapabilityConfig[];
-  description: string;
-  devOnly: boolean;
-  displayName: string;
-  icon?: string | null;
-  localizations: unknown;
-  name: string;
-  parentName?: string | null;
-  tags: string[];
 }
 
 export type HarnessStatus = "active" | "archived" | "deleted";
@@ -981,27 +950,6 @@ export interface UpdateFileRequest {
   isReadonly?: boolean | null;
 }
 
-/** Request to update a harness. Only provided fields will be updated. */
-export interface UpdateHarnessRequest {
-  capabilities?: AgentCapabilityConfig[] | null;
-  defaultModelId?: string | null;
-  description?: string | null;
-  displayName?: string | null;
-  embedderMetadata?: Record<string, string> | null;
-  initialFiles?: InitialFile[] | null;
-  introMarkdown?: string | null;
-  localizations?: unknown | null;
-  mcpServers?: unknown | null;
-  name?: string | null;
-  networkAccess?: NetworkAccessList | null;
-  parentHarnessId?: string | null;
-  shortDescription?: string | null;
-  starters?: unknown[] | null;
-  status?: HarnessStatus | null;
-  systemPrompt?: string | null;
-  tags?: string[] | null;
-}
-
 export interface UpdateMemoryFileRequest {
   content?: string | null;
   encoding?: string | null;
@@ -1035,7 +983,7 @@ export interface Workspace {
 export interface AnalyzeAgentRequest {
   agentId?: string | null;
   capabilities?: AgentCapabilityConfig[];
-  harnessId?: unknown | null;
+  harness?: string | null;
   initialFiles?: InitialFile[];
   mcpServers?: unknown;
   systemPrompt: string;
@@ -1102,12 +1050,6 @@ export function generateAgentId(): string {
   return `agent_${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export function generateHarnessId(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return `harness_${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
-}
-
 const ADDRESSABLE_NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 function validateAddressableName(name: string, label: string): void {
@@ -1122,7 +1064,7 @@ function validateAddressableName(name: string, label: string): void {
 }
 
 export function validateHarnessName(name: string): void {
-  validateAddressableName(name, "harness_name");
+  validateAddressableName(name, "harness");
 }
 
 export function validateAgentName(name: string): void {

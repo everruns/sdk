@@ -88,14 +88,14 @@ asyncio.run(main())
 
 ## Agent Harness
 
-Each agent owns a harness. Set it on create/update with `harness_name` (preferred) or `harness_id` (mutually exclusive); omit both to default to the org's `generic` harness. A session created from the agent runs on the agent's harness.
+Each agent runs on a harness preset: `base`, `conversation`, `worker` or `coding`. Set it with `harness` on create or update; omit it to default to `base`. A session created from the agent runs on the agent's harness.
 
 ```python
 # Create an agent on a specific harness
 agent = await client.agents.create(
     name="researcher",
     system_prompt="You do deep research.",
-    harness_name="deep-research",
+    harness="worker",
 )
 
 # Agent-first session: no harness needed — it runs on the agent's harness
@@ -104,17 +104,12 @@ session = await client.sessions.create(agent_name="researcher")
 
 ## Harnesses & Models
 
-Discover and manage harnesses, and browse available models to choose a `default_model_id`.
+List the harness presets, and browse available models to choose a `default_model_id`.
 
 ```python
-# Browse harnesses, then create one
-harnesses = await client.harnesses.list()  # or .search("research")
-harness = await client.harnesses.get(harnesses[0].id)
-custom = await client.harnesses.create(
-    name="my-harness",
-    system_prompt="Base instructions for every session.",
-)
-examples = await client.harnesses.list_examples()
+# Browse harness presets
+harnesses = await client.harnesses.list()
+worker = await client.harnesses.get("worker")
 
 # List models to pick a default for an agent
 models = await client.models.list()
