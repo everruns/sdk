@@ -95,7 +95,7 @@ just sync-openapi       # Sync upstream OpenAPI and regenerate models
 
 ### TypeScript
 
-- Node 22+, npm
+- Node 22.23.4+ (or 24.22.1+, 26.12.1+), npm
 - `prettier` and `oxlint`
 
 ### Skills

@@ -6,6 +6,8 @@
 
 - **Breaking:** the default base URL is now a local Platform, `http://localhost:9300/api` (what `everruns docker up` serves), instead of app.everruns.com. Set `EVERRUNS_API_URL` or pass a base URL for any other deployment.
 - **Breaking:** agents and sessions take one `harness` preset name (`base`, `conversation`, `worker` or `coding`) instead of `harness_id` / `harness_name`, matching the Platform API. The harnesses client is read-only: `list()` and `get(name)`. Create, update, delete, search, examples and `generate_harness_id` are gone, because the API no longer has them.
+- **Breaking:** the TypeScript SDK needs a Node release with the October 2026 security fixes: 22.23.4+, 24.22.1+ or 26.12.1+. Node 18 and 20 no longer get security updates.
+- The Python SDK requires `certifi` 2026.10.19 or newer, so installs pick up the current trusted root certificates.
 - Rust lockfile updated past the h2, quinn, rustls, rustls-webpki, serde_json, tokio and url security advisories.
 - Message reactions in the Rust, Python, and TypeScript SDKs: `react`, `unreact`, and `reactions` on the messages client and on `AgentClient`. Emoji are percent-encoded into the request path; custom emoji use `:name:`.
 
