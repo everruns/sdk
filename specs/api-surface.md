@@ -149,6 +149,10 @@ SDK methods: Rust `messages().react/unreact/reactions`, Python `messages.react/u
 - `POST /v1/platform/memories/{memory_id}/fs/_/grep` - Search memory files
 - `POST /v1/platform/memories/{memory_id}/fs/_/stat` - Get memory file metadata
 
+### Permission Grants
+- `GET /v1/platform/permission-grants` - List what people allowed agents to do, newest first, as a plain array (supports `agent_id`, `session_id`, `mine`, `include_revoked`)
+- `DELETE /v1/platform/permission-grants/{id}` - Take a permission back
+
 ### Tool Results
 - `POST /v1/platform/sessions/{id}/tool-results` - Submit tool results
 

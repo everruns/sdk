@@ -24,7 +24,7 @@
 use crate::auth::ApiKey;
 use crate::client::send_request;
 use crate::error::{Error, Result};
-use crate::models::{Event, MessageReactions, ReactionChange};
+use crate::models::{Event, MessageReactions, PermissionRequest, PermissionScope, ReactionChange};
 use crate::sse::{EventStream, StreamOptions};
 use futures_util::StreamExt;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
@@ -440,6 +440,56 @@ impl AgentClient {
         .await
     }
 
+    /// Allow one held-back tool call and leave the session's other requests open.
+    ///
+    /// `scope` says how long a permission request is allowed for: this action,
+    /// this chat, or always. Without it the server takes the shortest one the
+    /// request offers. `permission` picks one of the request's options, such as
+    /// a whole group; without it only the single action is allowed. Pass neither
+    /// for a tool call that carries no [`permission`](PendingApproval::permission).
+    pub async fn allow_tool_call(
+        &self,
+        session_id: &str,
+        tool_call_id: &str,
+        scope: Option<PermissionScope>,
+        permission: Option<&str>,
+    ) -> Result<serde_json::Value> {
+        let mut decision = serde_json::json!({"tool_call_id": tool_call_id, "decision": "allow"});
+        if let Some(scope) = scope {
+            decision["scope"] = serde_json::json!(scope);
+        }
+        if let Some(permission) = permission {
+            decision["permission"] = permission.into();
+        }
+        self.submit_one_decision(session_id, decision).await
+    }
+
+    /// Refuse one held-back tool call and leave the session's other requests open.
+    ///
+    /// `note` is passed to the agent with the no.
+    pub async fn deny_tool_call(
+        &self,
+        session_id: &str,
+        tool_call_id: &str,
+        note: Option<&str>,
+    ) -> Result<serde_json::Value> {
+        let mut decision = serde_json::json!({"tool_call_id": tool_call_id, "decision": "reject"});
+        if let Some(note) = note {
+            decision["note"] = note.into();
+        }
+        self.submit_one_decision(session_id, decision).await
+    }
+
+    /// `partial`: without it the server refuses every request left out.
+    async fn submit_one_decision(
+        &self,
+        session_id: &str,
+        decision: serde_json::Value,
+    ) -> Result<serde_json::Value> {
+        let body = serde_json::json!({"decisions": [decision], "partial": true});
+        self.submit_tool_approvals(session_id, &body).await
+    }
+
     /// Exchange the agent key for a short-lived runtime token to hand to a browser.
     ///
     /// Needs `End-User`: call it on a [`for_end_user`](AgentClient::for_end_user) client.
@@ -567,6 +617,32 @@ fn assistant_text(data: &serde_json::Value) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
+/// A held-back tool call the session waits on.
+///
+/// Hand-written, not generated: a serve app sends fewer fields than the server,
+/// so only the id and the tool name are required.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PendingApproval {
+    /// Pass it to [`AgentClient::allow_tool_call`] or [`AgentClient::deny_tool_call`].
+    pub tool_call_id: String,
+    pub tool_name: String,
+    #[serde(default)]
+    pub arguments: serde_json::Value,
+    /// Why it was held back: `destructive`, `open_world`, `mutating` or `policy`.
+    #[serde(default)]
+    pub risk: String,
+    /// When it counts as refused (RFC 3339).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    /// What the agent asks to be allowed, when the call waits for a permission:
+    /// the facts to show, what may be allowed, and for how long.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<PermissionRequest>,
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
 /// What a caller learns from `GET {agent base URL}`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentCard {
@@ -633,9 +709,9 @@ pub struct AgentSession {
     /// Questions waiting for an answer (see [`AgentClient::answer_questions`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending_questions: Option<serde_json::Value>,
-    /// Tool calls waiting for a decision (see [`AgentClient::submit_tool_approvals`]).
+    /// Tool calls waiting for a decision (see [`AgentClient::allow_tool_call`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pending_approvals: Option<serde_json::Value>,
+    pub pending_approvals: Option<Vec<PendingApproval>>,
     /// The latest turn's work report: state, headline, plan counts and result.
     /// Callers without `full` visibility get the public view, without step labels.
     #[serde(default, skip_serializing_if = "Option::is_none")]

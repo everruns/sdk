@@ -57,6 +57,7 @@ answer it, a `responseSchema` that describes the expected payload.
 |---|---|---|
 | `everruns.ask_user` | The agent's `ask_user` questions | `{ "answers": [{ "id": "...", "selected": ["..."] }] }` |
 | `tool_approval` | Approval to run a tool, on endpoints that allow client approvals | `{ "decision": "allow" }` (or `allow_always`, `reject`, `reject_always`) |
+| `tool_approval`, with `metadata.everruns.permission` | A permission the agent does not have yet | `{ "decision": "allow", "scope": "chat" }`: `scope` is one the `responseSchema` lists, `permission` may name one of the request's options, and a `reject` may carry a `note` |
 | `everruns.operator_approval` | A tool approval that only an operator can give | none: wait, or abandon it |
 | `everruns.secret_required` | A credential, which is never sent over AG-UI | none: abandon it |
 

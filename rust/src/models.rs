@@ -114,6 +114,40 @@ impl AgentCapabilityConfig {
     }
 }
 
+/// Something a person allowed an agent to do.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct AgentPermissionGrant {
+    pub acts_as: PermissionAccount,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_by_name: Option<String>,
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub granted_for: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub granted_for_name: Option<String>,
+    pub id: String,
+    pub includes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_at: Option<String>,
+    pub permission: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revoked_at: Option<String>,
+    pub scope: PermissionScope,
+    pub session_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<PermissionTarget>,
+    pub title: String,
+}
+
 /// Agent lifecycle status.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AgentStatus {
@@ -1200,6 +1234,14 @@ pub struct DeleteFileResponse {
     pub deleted: bool,
 }
 
+/// A labelled value of a [`PermissionDetail::Fields`] block.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct DetailField {
+    pub label: String,
+    pub value: String,
+}
+
 /// LLM provider type. Built-in: openai, openrouter, azure_openai, openai_completions, anthropic, gemini, llmsim, bedrock, mai, fireworks, meta, mistral, cloudflare, vercel. Any other string is treated as an embedder-defined external provider.
 pub type DriverId = String;
 
@@ -2026,6 +2068,181 @@ pub struct NetworkAccessList {
     pub allowed: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocked: Vec<String>,
+}
+
+/// Whose account an action uses.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum PermissionAccount {
+    #[serde(rename = "agent")]
+    Agent,
+    #[serde(rename = "person")]
+    Person,
+}
+
+/// Who may answer a request.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[non_exhaustive]
+pub struct PermissionApprovers {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub people: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<String>,
+}
+
+/// One block of facts on a request, drawn by each surface in its own way.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum PermissionDetail {
+    #[serde(rename = "fields")]
+    Fields { fields: Vec<DetailField> },
+    #[serde(rename = "text")]
+    Text { text: String },
+    #[serde(rename = "list")]
+    List {
+        items: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+    },
+    #[serde(rename = "table")]
+    Table {
+        columns: Vec<String>,
+        rows: Vec<Vec<String>>,
+    },
+    #[serde(rename = "diff")]
+    Diff {
+        diff: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
+    },
+    #[serde(rename = "image")]
+    Image { alt: String, url: String },
+    #[serde(rename = "file")]
+    File {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        path: String,
+    },
+    #[serde(rename = "link")]
+    Link { label: String, url: String },
+}
+
+/// One thing a person may choose to allow on a request.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PermissionOption {
+    pub includes: Vec<String>,
+    pub permission: String,
+    pub scopes: Vec<PermissionScope>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<PermissionTarget>,
+    pub title: String,
+}
+
+/// What a person is asked. Written by the platform, except `reason`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PermissionRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acts_as: Option<PermissionAccount>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ahead: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approvers: Option<PermissionApprovers>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub details: Vec<PermissionDetail>,
+    pub options: Vec<PermissionOption>,
+    pub permission: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_for: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<PermissionTarget>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub then: Option<String>,
+    pub title: String,
+}
+
+impl PermissionRequest {
+    pub fn new(
+        permission: impl Into<String>,
+        title: impl Into<String>,
+        options: Vec<PermissionOption>,
+    ) -> Self {
+        Self {
+            acts_as: None,
+            ahead: None,
+            approvers: None,
+            details: Vec::new(),
+            options,
+            permission: permission.into(),
+            reason: None,
+            requested_for: None,
+            target: None,
+            then: None,
+            title: title.into(),
+        }
+    }
+
+    pub fn acts_as(mut self, acts_as: PermissionAccount) -> Self {
+        self.acts_as = Some(acts_as);
+        self
+    }
+
+    pub fn ahead(mut self, ahead: bool) -> Self {
+        self.ahead = Some(ahead);
+        self
+    }
+
+    pub fn approvers(mut self, approvers: PermissionApprovers) -> Self {
+        self.approvers = Some(approvers);
+        self
+    }
+
+    pub fn details(mut self, details: Vec<PermissionDetail>) -> Self {
+        self.details = details;
+        self
+    }
+
+    pub fn reason(mut self, reason: impl Into<String>) -> Self {
+        self.reason = Some(reason.into());
+        self
+    }
+
+    pub fn requested_for(mut self, requested_for: impl Into<String>) -> Self {
+        self.requested_for = Some(requested_for.into());
+        self
+    }
+
+    pub fn target(mut self, target: PermissionTarget) -> Self {
+        self.target = Some(target);
+        self
+    }
+
+    pub fn then(mut self, then: impl Into<String>) -> Self {
+        self.then = Some(then.into());
+        self
+    }
+}
+
+/// How long a yes lasts.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum PermissionScope {
+    #[serde(rename = "once")]
+    Once,
+    #[serde(rename = "chat")]
+    Chat,
+    #[serde(rename = "always")]
+    Always,
+}
+
+/// What an action is done to.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PermissionTarget {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: String,
 }
 
 /// Who put a reaction on a message.

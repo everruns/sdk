@@ -2570,3 +2570,49 @@ async def test_react_error_surfaces_api_error():
     with pytest.raises(ApiError) as info:
         await client.messages.react("session_1", "missing", "👍")
     assert info.value.status_code == 404
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_permissions_are_listed_and_taken_back():
+    base = "http://localhost:9300/api/v1/platform/permission-grants"
+    grant = {
+        "id": "grant_1",
+        "session_id": "session_1",
+        "permission": "mcp.manage",
+        "title": "Manage MCP servers",
+        "includes": ["mcp.server.add", "mcp.server.remove"],
+        "scope": "always",
+        "acts_as": "person",
+        "created_at": "2026-12-29T18:00:00Z",
+    }
+    list_route = respx.get(base).mock(return_value=httpx.Response(200, json=[grant]))
+    revoke_route = respx.delete(f"{base}/grant_1").mock(
+        return_value=httpx.Response(200, json={"revoked": True, "changed": True})
+    )
+    respx.delete(f"{base}/grant_gone").mock(return_value=httpx.Response(404, json={}))
+
+    client = Everruns(api_key="evr_test_key")
+    try:
+        grants = await client.permissions.list()
+        assert grants[0].scope == "always"
+        assert grants[0].acts_as == "person"
+        assert grants[0].includes == ["mcp.server.add", "mcp.server.remove"]
+        assert not list_route.calls[0].request.url.params
+
+        await client.permissions.list(
+            agent_id="agent_1", session_id="session_1", mine=True, include_revoked=True
+        )
+        assert dict(list_route.calls[1].request.url.params) == {
+            "agent_id": "agent_1",
+            "session_id": "session_1",
+            "mine": "true",
+            "include_revoked": "true",
+        }
+
+        assert await client.permissions.revoke("grant_1") is None
+        assert revoke_route.called
+        with pytest.raises(ApiError):
+            await client.permissions.revoke("grant_gone")
+    finally:
+        await client.close()

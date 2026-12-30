@@ -27,7 +27,7 @@ import httpx
 from everruns_sdk.auth import ApiKey
 from everruns_sdk.client import _is_html_response, _with_query
 from everruns_sdk.errors import ApiError, EverrunsError, ValidationError
-from everruns_sdk.models import Event, MessageReactions, ReactionChange
+from everruns_sdk.models import Event, MessageReactions, PermissionScope, ReactionChange
 from everruns_sdk.sse import EventStream, StreamOptions
 
 END_USER_HEADER = "End-User"
@@ -287,6 +287,54 @@ class AgentClient:
     async def submit_tool_approvals(self, session_id: str, decisions: Any) -> Any:
         """Allow or reject held-back tool calls (JSON body passed through)."""
         return await self._request("POST", f"/sessions/{session_id}/tool-approvals", json=decisions)
+
+    async def allow_tool_call(
+        self,
+        session_id: str,
+        tool_call_id: str,
+        *,
+        scope: Optional[PermissionScope] = None,
+        permission: Optional[str] = None,
+    ) -> Any:
+        """Allow one held-back tool call and leave the session's other requests open.
+
+        ``scope`` says how long a permission request is allowed for: ``"once"``,
+        ``"chat"`` or ``"always"``. Without it the server takes the shortest one
+        the request offers. ``permission`` picks one of the request's options,
+        such as a whole group; without it only the single action is allowed.
+        Pass neither for a pending approval that carries no ``permission``.
+
+        Example:
+            >>> session = await agent.get_session(session_id)
+            >>> for pending in session.get("pending_approvals") or []:
+            ...     await agent.allow_tool_call(
+            ...         session_id, pending["tool_call_id"], scope="chat"
+            ...     )
+        """
+        decision = {"tool_call_id": tool_call_id, "decision": "allow"}
+        if scope is not None:
+            decision["scope"] = scope
+        if permission is not None:
+            decision["permission"] = permission
+        return await self._submit_one_decision(session_id, decision)
+
+    async def deny_tool_call(
+        self, session_id: str, tool_call_id: str, *, note: Optional[str] = None
+    ) -> Any:
+        """Refuse one held-back tool call and leave the session's other requests open.
+
+        ``note`` is passed to the agent with the no.
+        """
+        decision = {"tool_call_id": tool_call_id, "decision": "reject"}
+        if note is not None:
+            decision["note"] = note
+        return await self._submit_one_decision(session_id, decision)
+
+    async def _submit_one_decision(self, session_id: str, decision: dict[str, str]) -> Any:
+        # `partial`: without it the server refuses every request left out.
+        return await self.submit_tool_approvals(
+            session_id, {"decisions": [decision], "partial": True}
+        )
 
     async def runtime_token(self) -> dict[str, Any]:
         """Mint a short-lived runtime token for a browser or mobile app.

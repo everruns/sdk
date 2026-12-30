@@ -83,6 +83,7 @@ SDKs expose resource-specific sub-clients for better ergonomics:
 | `client.messages` | Create/list messages |
 | `client.events` | List events, SSE streaming |
 | `client.capabilities` | List/get available capabilities |
+| `client.permissions` | List what agents were allowed to do, revoke |
 
 ## Core Features
 

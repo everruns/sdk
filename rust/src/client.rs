@@ -250,6 +250,11 @@ impl Everruns {
         MemoriesClient { client: self }
     }
 
+    /// Get the permissions client
+    pub fn permissions(&self) -> PermissionsClient<'_> {
+        PermissionsClient { client: self }
+    }
+
     /// Get the connections client
     pub fn connections(&self) -> ConnectionsClient<'_> {
         ConnectionsClient { client: self }
@@ -1370,6 +1375,58 @@ impl<'a> WorkspaceFilesClient<'a> {
         let req = StatRequest::new(path);
         self.client
             .post(&format!("/workspaces/{}/fs/_/stat", workspace_id), &req)
+            .await
+    }
+}
+
+/// Which permissions [`PermissionsClient::list`] returns. The default lists every
+/// permission in force that the caller may see.
+#[derive(Debug, Clone, Default)]
+pub struct ListPermissionsOptions {
+    /// Only what this agent holds.
+    pub agent_id: Option<String>,
+    /// Only what was given in this session.
+    pub session_id: Option<String>,
+    /// Only what the caller gave.
+    pub mine: bool,
+    /// Also what was taken back.
+    pub include_revoked: bool,
+}
+
+/// Client for the permissions people gave to agents.
+///
+/// An agent asks for a permission in a session; answer it with
+/// [`AgentClient::allow_tool_call`](crate::AgentClient::allow_tool_call).
+pub struct PermissionsClient<'a> {
+    client: &'a Everruns,
+}
+
+impl<'a> PermissionsClient<'a> {
+    /// List the permissions agents hold, newest first.
+    pub async fn list(&self, options: ListPermissionsOptions) -> Result<Vec<AgentPermissionGrant>> {
+        let mut url = self.client.url("/permission-grants");
+        // `query_pairs_mut` leaves a bare `?` behind when nothing is appended.
+        let filters = [
+            ("agent_id", options.agent_id),
+            ("session_id", options.session_id),
+            ("mine", options.mine.then(|| "true".to_string())),
+            (
+                "include_revoked",
+                options.include_revoked.then(|| "true".to_string()),
+            ),
+        ];
+        for (name, value) in filters {
+            if let Some(value) = value {
+                url.query_pairs_mut().append_pair(name, &value);
+            }
+        }
+        self.client.get_url(url).await
+    }
+
+    /// Take a permission back. The agent has to ask again from its next action on.
+    pub async fn revoke(&self, grant_id: &str) -> Result<()> {
+        self.client
+            .delete(&format!("/permission-grants/{}", grant_id))
             .await
     }
 }

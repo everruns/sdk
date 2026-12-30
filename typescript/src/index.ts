@@ -39,6 +39,7 @@ export {
   type AgentSession,
   type AgentSessionList,
   type AgentMessage,
+  type PendingApproval,
   type RuntimeToken,
   type CreateAgentSessionOptions,
   type ListAgentSessionsOptions,

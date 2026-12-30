@@ -55,9 +55,9 @@ pub mod sse;
 
 pub use agent::{
     AgentCard, AgentCardAuth, AgentCardInput, AgentCardLinks, AgentClient, AgentClientBuilder,
-    AgentEventList, AgentSession, AgentSessionList, RuntimeToken,
+    AgentEventList, AgentSession, AgentSessionList, PendingApproval, RuntimeToken,
 };
 pub use auth::ApiKey;
-pub use client::{CHANGE_REASON_HEADER, Everruns, MAX_CHANGE_REASON_CHARS};
+pub use client::{CHANGE_REASON_HEADER, Everruns, ListPermissionsOptions, MAX_CHANGE_REASON_CHARS};
 pub use error::Error;
 pub use models::*;

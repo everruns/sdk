@@ -18,7 +18,13 @@ import {
   RateLimitError,
   ValidationError,
 } from "./errors.js";
-import type { Event, MessageReactions, ReactionChange } from "./models.js";
+import type {
+  Event,
+  MessageReactions,
+  PermissionRequest,
+  PermissionScope,
+  ReactionChange,
+} from "./models.js";
 import { EventStream } from "./sse.js";
 
 /** Reconnects `run` allows after the stream ends or drops without a result. */
@@ -48,6 +54,24 @@ export interface AgentCard {
   [key: string]: unknown;
 }
 
+/** A held-back tool call the session waits on. Unknown fields are kept. */
+export interface PendingApproval {
+  /** Pass it to {@link AgentClient.allowToolCall} or {@link AgentClient.denyToolCall}. */
+  tool_call_id: string;
+  tool_name: string;
+  arguments?: unknown;
+  /** Why it was held back: `destructive`, `open_world`, `mutating` or `policy`. */
+  risk?: string;
+  /** When it counts as refused (RFC 3339). */
+  expires_at?: string;
+  /**
+   * What the agent asks to be allowed, when the call waits for a permission:
+   * the facts to show, what may be allowed, and for how long.
+   */
+  permission?: PermissionRequest | null;
+  [key: string]: unknown;
+}
+
 /** A session as the agent API returns it. Unknown fields are kept. */
 export interface AgentSession {
   id: string;
@@ -56,7 +80,8 @@ export interface AgentSession {
   created_at: string;
   updated_at: string;
   pending_questions?: unknown[];
-  pending_approvals?: unknown[];
+  /** Tool calls waiting for a decision: see {@link AgentClient.allowToolCall}. */
+  pending_approvals?: PendingApproval[];
   /** The latest turn's work report (state, headline, plan counts, result). */
   work?: Record<string, unknown>;
   [key: string]: unknown;
@@ -308,6 +333,55 @@ export class AgentClient {
     return this.request(`/sessions/${sessionId}/tool-approvals`, {
       method: "POST",
       body: JSON.stringify(decisions),
+    });
+  }
+
+  /**
+   * Allow one held-back tool call and leave the session's other requests open.
+   *
+   * `scope` says how long a permission request is allowed for: this action,
+   * this chat, or always. Without it the server takes the shortest one the
+   * request offers. `permission` picks one of the request's options, such as a
+   * whole group; without it only the single action is allowed. Pass neither for
+   * a pending approval that carries no `permission`.
+   */
+  async allowToolCall(
+    sessionId: string,
+    toolCallId: string,
+    options: { scope?: PermissionScope; permission?: string } = {},
+  ): Promise<unknown> {
+    return this.submitOneDecision(sessionId, {
+      tool_call_id: toolCallId,
+      decision: "allow",
+      scope: options.scope,
+      permission: options.permission,
+    });
+  }
+
+  /**
+   * Refuse one held-back tool call and leave the session's other requests open.
+   * `note` is passed to the agent with the no.
+   */
+  async denyToolCall(
+    sessionId: string,
+    toolCallId: string,
+    options: { note?: string } = {},
+  ): Promise<unknown> {
+    return this.submitOneDecision(sessionId, {
+      tool_call_id: toolCallId,
+      decision: "reject",
+      note: options.note,
+    });
+  }
+
+  /** `partial`: without it the server refuses every request left out. */
+  private submitOneDecision(
+    sessionId: string,
+    decision: Record<string, string | undefined>,
+  ): Promise<unknown> {
+    return this.submitToolApprovals(sessionId, {
+      decisions: [decision],
+      partial: true,
     });
   }
 

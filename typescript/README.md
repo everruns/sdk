@@ -36,6 +36,20 @@ const browser = new AgentClient({
 });
 ```
 
+When the agent asks for something it may not do yet, show the request and answer it.
+Other pending requests stay open:
+
+```typescript
+const session = await agent.getSession(sessionId);
+for (const pending of session.pending_approvals ?? []) {
+  if (pending.permission) {
+    console.log(pending.permission.title, pending.permission.options[0].scopes);
+  }
+  await agent.allowToolCall(sessionId, pending.tool_call_id, { scope: "once" });
+  // or: agent.denyToolCall(sessionId, pending.tool_call_id, { note: "Wait for Monday." })
+}
+```
+
 For more control use `createSession`, `sendMessage`, `streamEvents`, `listEvents`,
 `getSession`, `cancel`, `answerQuestions` and `submitToolApprovals`.
 
@@ -147,6 +161,17 @@ const files = await client.workspaceFiles.list(workspace.id, {
 
 Runnable example: [`examples/workspaces.ts`](examples/workspaces.ts)
 Run locally from this repo with `npx tsx examples/workspaces.ts`.
+
+## Permissions
+
+What people allowed agents to do, and how to take it back.
+
+```typescript
+for (const grant of await client.permissions.list({ agentId: agent.id })) {
+  console.log(grant.id, grant.title, grant.scope);
+}
+await client.permissions.revoke("grant_...");
+```
 
 ## Memories
 

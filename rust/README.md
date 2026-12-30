@@ -25,6 +25,23 @@ let token = alice.runtime_token().await?;
 println!("{} (expires in {}s)", token.access_token, token.expires_in);
 ```
 
+When the agent asks for something it may not do yet, show the request and answer it. Other pending requests stay open:
+
+```rust
+use everruns_sdk::PermissionScope;
+
+let session = agent.get_session(&session_id).await?;
+for pending in session.pending_approvals.unwrap_or_default() {
+    if let Some(request) = &pending.permission {
+        println!("{} ({:?})", request.title, request.options[0].scopes);
+    }
+    // Or agent.deny_tool_call(&session_id, &pending.tool_call_id, Some("Wait for Monday.")).
+    agent
+        .allow_tool_call(&session_id, &pending.tool_call_id, Some(PermissionScope::Once), None)
+        .await?;
+}
+```
+
 Also available: `card`, `list_sessions`, `get_session`, `cancel`, `list_events`, `stream_events`, `answer_questions`, `submit_tool_approvals`. A failed turn from `run` is `Error::TurnFailed`. See `examples/agent.rs`.
 
 ## Installation
@@ -147,6 +164,20 @@ let files = client
 ```
 
 Runnable example: [`examples/workspaces.rs`](examples/workspaces.rs)
+
+## Permissions
+
+What people allowed agents to do, and how to take it back.
+
+```rust
+use everruns_sdk::ListPermissionsOptions;
+
+let options = ListPermissionsOptions { agent_id: Some(agent.id.clone()), ..Default::default() };
+for grant in client.permissions().list(options).await? {
+    println!("{}: {} ({:?})", grant.id, grant.title, grant.scope);
+}
+client.permissions().revoke("grant_...").await?;
+```
 
 ## Memories
 

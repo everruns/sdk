@@ -5,6 +5,7 @@ import { ApiKey } from "./auth.js";
 import {
   Agent,
   AgentAnalysisResponse,
+  AgentPermissionGrant,
   AnalyzeAgentRequest,
   Budget,
   BudgetCheckResult,
@@ -106,6 +107,7 @@ export class Everruns {
   readonly workspaces!: WorkspacesClient;
   readonly workspaceFiles!: WorkspaceFilesClient;
   readonly memories!: MemoriesClient;
+  readonly permissions!: PermissionsClient;
   readonly connections!: ConnectionsClient;
   readonly budgets!: BudgetsClient;
 
@@ -144,6 +146,7 @@ export class Everruns {
       workspaces: new WorkspacesClient(client),
       workspaceFiles: new WorkspaceFilesClient(client),
       memories: new MemoriesClient(client),
+      permissions: new PermissionsClient(client),
       connections: new ConnectionsClient(client),
       budgets: new BudgetsClient(client),
     };
@@ -1060,6 +1063,42 @@ class WorkspaceFilesClient {
     return this.client.fetch(`/workspaces/${workspaceId}/fs/_/stat`, {
       method: "POST",
       body: JSON.stringify({ path }),
+    });
+  }
+}
+
+/**
+ * The permissions people gave to agents. An agent asks for one in a session;
+ * answer it with {@link AgentClient.allowToolCall}.
+ */
+class PermissionsClient {
+  constructor(private readonly client: Everruns) {}
+
+  /**
+   * List the permissions agents hold, newest first. `mine` keeps only what the
+   * caller gave; `includeRevoked` adds what was taken back.
+   */
+  async list(
+    options: {
+      agentId?: string;
+      sessionId?: string;
+      mine?: boolean;
+      includeRevoked?: boolean;
+    } = {},
+  ): Promise<AgentPermissionGrant[]> {
+    const params = new URLSearchParams();
+    if (options.agentId) params.set("agent_id", options.agentId);
+    if (options.sessionId) params.set("session_id", options.sessionId);
+    if (options.mine) params.set("mine", "true");
+    if (options.includeRevoked) params.set("include_revoked", "true");
+    const query = params.toString() ? `?${params}` : "";
+    return this.client.fetch(`/permission-grants${query}`);
+  }
+
+  /** Take a permission back. The agent has to ask again from its next action on. */
+  async revoke(grantId: string): Promise<void> {
+    await this.client.fetch(`/permission-grants/${grantId}`, {
+      method: "DELETE",
     });
   }
 }
