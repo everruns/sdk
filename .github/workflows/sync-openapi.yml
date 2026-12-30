@@ -12,10 +12,13 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The branch is pushed with the Doppler token below. A persisted
+          # built-in token would take precedence over it.
+          persist-credentials: false
 
       - uses: astral-sh/setup-uv@v5
 
@@ -42,10 +45,10 @@ jobs:
             echo "changed=true" >> $GITHUB_OUTPUT
           fi
 
-      # PRs opened with the built-in GITHUB_TOKEN are refused (the org does not
-      # let Actions create PRs) and would not trigger CI anyway, so the branch is
-      # pushed with the built-in token and the PR is opened with the GitHub token
-      # from Doppler. The token stays inside `doppler run`, never in GITHUB_ENV.
+      # Both the push and the PR use the GitHub token from Doppler. The org does
+      # not let Actions create PRs, and a push with the built-in GITHUB_TOKEN to an
+      # already open PR leaves its CI waiting for approval, so the tests never run.
+      # The token stays inside `doppler run`, never in GITHUB_ENV.
       - name: Install Doppler CLI
         if: steps.diff.outputs.changed == 'true'
         uses: dopplerhq/cli-action@4819d808ab99e5cde19a0637a16536a4038fad73 # v4
@@ -63,9 +66,12 @@ jobs:
           # Only tracked files: the Doppler CLI action drops its binary in ./bin.
           git add -u
           git commit -m "$TITLE"
-          git push --force origin "$BRANCH"
           doppler run -- bash -c '
+            set -euo pipefail
             export GH_TOKEN="$GITHUB_TOKEN"
+            # Registers gh as the credential helper; the token is not written down.
+            gh auth setup-git
+            git push --force origin "$BRANCH"
             open=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq length)
             if [ "$open" != "0" ]; then
               echo "PR for $BRANCH already open; branch updated."
