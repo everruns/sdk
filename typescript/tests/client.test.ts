@@ -2600,3 +2600,68 @@ describe("ModelsClient", () => {
     });
   });
 });
+
+describe("Permissions", () => {
+  const client = () => new Everruns({ apiKey: "evr_test_key" });
+  const base = "http://localhost:9300/api/v1/platform/permission-grants";
+
+  it("lists the permissions agents hold", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [
+        {
+          id: "grant_1",
+          session_id: "session_1",
+          permission: "mcp.manage",
+          title: "Manage MCP servers",
+          includes: ["mcp.server.add", "mcp.server.remove"],
+          scope: "always",
+          acts_as: "person",
+          created_at: "2026-12-29T18:00:00Z",
+        },
+      ],
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const [grant] = await client().permissions.list();
+    expect(grant.acts_as).toBe("person");
+    expect(grant.scope).toBe("always");
+    expect(fetchMock.mock.calls[0][0]).toBe(base);
+
+    await client().permissions.list({
+      agentId: "agent_1",
+      sessionId: "session_1",
+      mine: true,
+      includeRevoked: true,
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      `${base}?agent_id=agent_1&session_id=session_1&mine=true&include_revoked=true`,
+    );
+  });
+
+  it("takes a permission back, and reports one that is gone", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ revoked: true, changed: true }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        text: async () => "{}",
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      client().permissions.revoke("grant_1"),
+    ).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[0][0]).toBe(`${base}/grant_1`);
+    expect(fetchMock.mock.calls[0][1].method).toBe("DELETE");
+    await expect(client().permissions.revoke("grant_gone")).rejects.toThrow(
+      NotFoundError,
+    );
+  });
+});

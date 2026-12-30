@@ -43,6 +43,18 @@ async def main():
 asyncio.run(main())
 ```
 
+When the agent asks for something it may not do yet, show the request and answer it.
+Other pending requests stay open:
+
+```python
+session = await agent.get_session(session_id)
+for pending in session.get("pending_approvals") or []:
+    if request := pending.get("permission"):
+        print(request["title"], request["options"][0]["scopes"])
+    await agent.allow_tool_call(session_id, pending["tool_call_id"], scope="once")
+    # or: await agent.deny_tool_call(session_id, pending["tool_call_id"], note="Wait for Monday.")
+```
+
 The same client works against the Everruns server
 (`https://everruns.example.com/api/v1/channels/<channel_id>`) and a serve app.
 
@@ -194,6 +206,17 @@ files = await client.workspace_files.list(workspace.id, recursive=True)
 ```
 
 Runnable example: [`examples/workspaces.py`](examples/workspaces.py)
+
+## Permissions
+
+What people allowed agents to do, and how to take it back.
+
+```python
+for grant in await client.permissions.list(agent_id=agent.id):
+    print(grant.id, grant.title, grant.scope)
+
+await client.permissions.revoke("grant_...")
+```
 
 ## Memories
 

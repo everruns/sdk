@@ -150,7 +150,7 @@ main();
 - **Async/await** patterns throughout
 - **SSE streaming** with automatic reconnection
 - **Typed models** generated from OpenAPI spec
-- **Sub-client organization**: `.agents()`, `.sessions()`, `.messages()`, `.events()`, `.workspaces()`, `.workspace_files()`, `.memories()`
+- **Sub-client organization**: `.agents()`, `.sessions()`, `.messages()`, `.events()`, `.workspaces()`, `.workspace_files()`, `.memories()`, `.permissions()`
 
 ## API Coverage
 
@@ -164,6 +164,7 @@ main();
 | Workspaces | List, get, update, archive (each session owns its workspace) |
 | Filesystem | List, read, write workspace files |
 | Memories | Create, list, get, update, archive, sync, file operations |
+| Permissions | List what agents were allowed, revoke, answer a request |
 | Images | Upload, retrieve |
 
 ## Event Types

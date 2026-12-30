@@ -16,6 +16,7 @@ from everruns_sdk.models import (
     Agent,
     AgentAnalysisResponse,
     AgentCapabilityConfig,
+    AgentPermissionGrant,
     AnalyzeAgentRequest,
     Budget,
     BudgetCheckResult,
@@ -263,6 +264,11 @@ class Everruns:
     def memories(self) -> "MemoriesClient":
         """Get the memories client."""
         return MemoriesClient(self)
+
+    @property
+    def permissions(self) -> "PermissionsClient":
+        """Get the permissions client."""
+        return PermissionsClient(self)
 
     @property
     def connections(self) -> "ConnectionsClient":
@@ -1304,6 +1310,46 @@ class WorkspaceFilesClient:
         """
         resp = await self._client._post(f"/workspaces/{workspace_id}/fs/_/stat", {"path": path})
         return FileStat(**resp)
+
+
+class PermissionsClient:
+    """Client for the permissions people gave to agents.
+
+    An agent asks for a permission in a session; answer it with
+    :meth:`AgentClient.allow_tool_call`.
+    """
+
+    def __init__(self, client: Everruns):
+        self._client = client
+
+    async def list(
+        self,
+        *,
+        agent_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        mine: bool = False,
+        include_revoked: bool = False,
+    ) -> list[AgentPermissionGrant]:
+        """List the permissions agents hold, newest first.
+
+        ``mine`` keeps only what the caller gave; ``include_revoked`` adds what
+        was taken back.
+        """
+        path = _with_query(
+            "/permission-grants",
+            {
+                "agent_id": agent_id,
+                "session_id": session_id,
+                "mine": "true" if mine else None,
+                "include_revoked": "true" if include_revoked else None,
+            },
+        )
+        resp = await self._client._get(path)
+        return [AgentPermissionGrant(**grant) for grant in resp]
+
+    async def revoke(self, grant_id: str) -> None:
+        """Take a permission back. The agent has to ask again from its next action on."""
+        await self._client._delete(f"/permission-grants/{grant_id}")
 
 
 class MemoriesClient:

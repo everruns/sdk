@@ -3,12 +3,13 @@
 use everruns_sdk::{
     AnalyzeAgentRequest, ContentPart, CreateAgentRequest, CreateBudgetRequest, CreateMemoryRequest,
     CreateSessionRequest, Everruns, GuardrailsDryRunRequest, HarnessStatus, HealthCheckStatus,
-    InitialFile, TopUpRequest, UpdateBudgetRequest,
+    InitialFile, ListPermissionsOptions, PermissionAccount, PermissionScope, TopUpRequest,
+    UpdateBudgetRequest,
 };
 use std::sync::Mutex;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
-    matchers::{body_json, header, method, path, query_param},
+    matchers::{body_json, header, method, path, query_param, query_param_is_missing},
 };
 
 static ENV_LOCK: Mutex<()> = Mutex::new(());
@@ -2101,4 +2102,74 @@ async fn test_react_error_surfaces_api_error() {
         .await
         .unwrap_err();
     assert!(matches!(err, everruns_sdk::Error::Api { status: 404, .. }));
+}
+
+#[tokio::test]
+async fn permissions_are_listed_and_taken_back() {
+    let server = MockServer::start().await;
+    let client = Everruns::with_base_url("evr_test_key", &server.uri()).expect("client");
+    let grant = serde_json::json!({
+        "id": "grant_1", "session_id": "session_1", "agent_id": "agent_1",
+        "agent_name": "Housekeeping", "permission": "mcp.manage", "title": "Manage MCP servers",
+        "includes": ["mcp.server.add", "mcp.server.remove"], "scope": "always",
+        "acts_as": "person", "created_at": "2026-12-29T18:00:00Z"
+    });
+    Mock::given(method("GET"))
+        .and(path("/v1/platform/permission-grants"))
+        .and(query_param_is_missing("mine"))
+        .and(query_param_is_missing("include_revoked"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([grant])))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/platform/permission-grants"))
+        .and(query_param("agent_id", "agent_1"))
+        .and(query_param("session_id", "session_1"))
+        .and(query_param("mine", "true"))
+        .and(query_param("include_revoked", "true"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("DELETE"))
+        .and(path("/v1/platform/permission-grants/grant_1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "revoked": true, "changed": true
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("DELETE"))
+        .and(path("/v1/platform/permission-grants/grant_gone"))
+        .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
+            "error": {"code": "not_found", "message": "Permission not found"}
+        })))
+        .mount(&server)
+        .await;
+
+    let grants = client
+        .permissions()
+        .list(ListPermissionsOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(grants[0].id, "grant_1");
+    assert_eq!(grants[0].scope, PermissionScope::Always);
+    assert_eq!(grants[0].acts_as, PermissionAccount::Person);
+    assert_eq!(grants[0].includes.len(), 2);
+
+    let none = client
+        .permissions()
+        .list(ListPermissionsOptions {
+            agent_id: Some("agent_1".into()),
+            session_id: Some("session_1".into()),
+            mine: true,
+            include_revoked: true,
+        })
+        .await
+        .unwrap();
+    assert!(none.is_empty());
+
+    client.permissions().revoke("grant_1").await.unwrap();
+    assert!(client.permissions().revoke("grant_gone").await.is_err());
 }

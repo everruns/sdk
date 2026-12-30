@@ -4,6 +4,8 @@
 
 ### Highlights
 
+- Permissions in the Rust, Python, and TypeScript SDKs. When an agent asks to do something it may not do yet, `pending_approvals` on the session says what it wants, for how long it can be allowed, and the facts to show. Answer one request with `AgentClient.allow_tool_call` (once, for this chat, or always) or `deny_tool_call`; the other requests stay open. `client.permissions` lists what agents were allowed and takes it back.
+- **Breaking (Rust):** `AgentSession::pending_approvals` is `Option<Vec<PendingApproval>>` instead of raw JSON.
 - **Breaking:** the default base URL is now a local Platform, `http://localhost:9300/api` (what `everruns docker up` serves), instead of app.everruns.com. Set `EVERRUNS_API_URL` or pass a base URL for any other deployment.
 - **Breaking:** agents and sessions take one `harness` preset name (`base`, `conversation`, `worker` or `coding`) instead of `harness_id` / `harness_name`, matching the Platform API. The harnesses client is read-only: `list()` and `get(name)`. Create, update, delete, search, examples and `generate_harness_id` are gone, because the API no longer has them.
 - **Breaking:** the TypeScript SDK needs a Node release with the October 2026 security fixes: 22.23.4+, 24.22.1+ or 26.12.1+. Node 18 and 20 no longer get security updates.

@@ -60,6 +60,8 @@ existing error types (status, message, problem `code` when present).
 | `stream_events(session_id, since_id?, after_sequence?)` / `streamEvents` | `GET /sessions/{id}/sse` | Reuse the SDK's SSE reader and reconnect rules (`specs/sse-streaming.md`) |
 | `answer_questions(session_id, answers)` / `answerQuestions` | `POST /sessions/{id}/question-answers` | Pass-through JSON body |
 | `submit_tool_approvals(session_id, decisions)` / `submitToolApprovals` | `POST /sessions/{id}/tool-approvals` | Pass-through JSON body |
+| `allow_tool_call(session_id, tool_call_id, scope?, permission?)` / `allowToolCall` | `POST /sessions/{id}/tool-approvals` | One `allow` decision with `partial: true`; `scope` is `once`, `chat` or `always`, `permission` picks one of the request's options |
+| `deny_tool_call(session_id, tool_call_id, note?)` / `denyToolCall` | `POST /sessions/{id}/tool-approvals` | One `reject` decision with `partial: true`; `note` goes to the agent |
 | `runtime_token()` / `runtimeToken` | `POST /runtime-auth` | Needs `End-User` (use a `for_end_user` client); returns `{access_token, token_type, expires_in, actor_id}` for a browser |
 
 Plus one convenience: `run(text, session_id?) -> final assistant text`
@@ -71,6 +73,10 @@ session, `run` first pages `list_events` to find the newest sequence, sends,
 then streams with `after_sequence` set to it, so earlier turns are not replayed;
 a new session streams from `after_sequence=0`. A stream that ends before the
 turn does is an error.
+
+`allow_tool_call` and `deny_tool_call` always send `partial: true`. Without it the
+server refuses every pending request a submission leaves out, so answering one
+card would refuse the others.
 
 ## Headers
 
@@ -90,6 +96,13 @@ agent session view (`id`, `title?`, `status`, `created_at`, `updated_at`,
 `pending_questions?`, `pending_approvals?`; tolerate unknown fields). Events
 reuse the SDK's existing `Event` type. Prefer loose typing (dict / `serde_json::Value`
 / `unknown`) over inventing fields the server does not send.
+
+A `pending_approvals` item is a hand-written type (`tool_call_id`, `tool_name`,
+`arguments`, `risk`, `expires_at?`, `permission?`) and tolerates missing fields,
+because a serve app sends fewer than the server. `permission` is the generated
+`PermissionRequest`: present when the call waits for a permission, absent for a
+plain tool approval. Python keeps sessions as dicts; `PermissionRequest(**item["permission"])`
+gives the typed form.
 
 ## Deprecation of the management client for agent calls
 

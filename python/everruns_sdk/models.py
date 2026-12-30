@@ -74,6 +74,31 @@ class AgentCapabilityConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+class AgentPermissionGrant(BaseModel):
+    """Something a person allowed an agent to do."""
+
+    acts_as: PermissionAccount
+    agent_id: Optional[str] = None
+    agent_name: Optional[str] = None
+    approved_by: Optional[str] = None
+    approved_by_name: Optional[str] = None
+    created_at: str
+    granted_for: Optional[str] = None
+    granted_for_name: Optional[str] = None
+    id: str
+    includes: list[str]
+    last_used_at: Optional[str] = None
+    permission: str
+    reason: Optional[str] = None
+    revoked_at: Optional[str] = None
+    scope: PermissionScope
+    session_id: str
+    target: Optional[PermissionTarget] = None
+    title: str
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
 AgentStatus = Literal["active", "archived", "deleted"]
 
 
@@ -426,6 +451,15 @@ class DeleteFileResponse(BaseModel):
     """Response for delete operation"""
 
     deleted: bool
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class DetailField(BaseModel):
+    """A labelled value of a [`PermissionDetail::Fields`] block."""
+
+    label: str
+    value: str
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -972,6 +1006,60 @@ class NetworkAccessList(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+PermissionAccount = Literal["agent", "person"]
+
+
+class PermissionApprovers(BaseModel):
+    """Who may answer a request."""
+
+    people: Optional[list[str]] = Field(default_factory=list)
+    roles: Optional[list[str]] = Field(default_factory=list)
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class PermissionOption(BaseModel):
+    """One thing a person may choose to allow on a request."""
+
+    includes: list[str]
+    permission: str
+    scopes: list[PermissionScope]
+    target: Optional[PermissionTarget] = None
+    title: str
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class PermissionRequest(BaseModel):
+    """What a person is asked. Written by the platform, except `reason`."""
+
+    acts_as: Optional[PermissionAccount] = None
+    ahead: Optional[bool] = None
+    approvers: Optional[PermissionApprovers] = None
+    details: Optional[list[PermissionDetail]] = Field(default_factory=list)
+    options: list[PermissionOption]
+    permission: str
+    reason: Optional[str] = None
+    requested_for: Optional[str] = None
+    target: Optional[PermissionTarget] = None
+    then: Optional[str] = None
+    title: str
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+PermissionScope = Literal["once", "chat", "always"]
+
+
+class PermissionTarget(BaseModel):
+    """What an action is done to."""
+
+    id: str
+    type: str
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
 class ReactionActor(BaseModel):
     """Who put a reaction on a message."""
 
@@ -1361,6 +1449,8 @@ CreateMemorySourceRequest = GitHubMemorySourceRequest | GitMemorySourceRequest
 
 DriverId = str
 
+PermissionDetail = dict[str, Any]
+
 
 def generate_agent_id() -> str:
     return f"agent_{secrets.token_hex(16)}"
@@ -1408,6 +1498,7 @@ def extract_tool_calls(data: dict[str, Any]) -> list[ToolCallInfo]:
 Agent.model_rebuild()
 AgentAnalysisResponse.model_rebuild()
 AgentCapabilityConfig.model_rebuild()
+AgentPermissionGrant.model_rebuild()
 Budget.model_rebuild()
 BudgetCheckResult.model_rebuild()
 BudgetPeriod.model_rebuild()
@@ -1428,6 +1519,7 @@ CreateMemoryRequest.model_rebuild()
 CreateMessageRequest.model_rebuild()
 CreateSessionRequest.model_rebuild()
 DeleteFileResponse.model_rebuild()
+DetailField.model_rebuild()
 Event.model_rebuild()
 EventContext.model_rebuild()
 ExternalActor.model_rebuild()
@@ -1464,6 +1556,10 @@ ModelProfile.model_rebuild()
 ModelWithProvider.model_rebuild()
 MoveFileRequest.model_rebuild()
 NetworkAccessList.model_rebuild()
+PermissionApprovers.model_rebuild()
+PermissionOption.model_rebuild()
+PermissionRequest.model_rebuild()
+PermissionTarget.model_rebuild()
 ReactionActor.model_rebuild()
 ReactionActorView.model_rebuild()
 ReactionChange.model_rebuild()

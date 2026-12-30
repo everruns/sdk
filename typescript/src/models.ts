@@ -45,6 +45,28 @@ export interface AgentCapabilityConfig {
   ref: string;
 }
 
+/** Something a person allowed an agent to do. */
+export interface AgentPermissionGrant {
+  acts_as: PermissionAccount;
+  agent_id?: string | null;
+  agent_name?: string | null;
+  approved_by?: string | null;
+  approved_by_name?: string | null;
+  created_at: string;
+  granted_for?: string | null;
+  granted_for_name?: string | null;
+  id: string;
+  includes: string[];
+  last_used_at?: string | null;
+  permission: string;
+  reason?: string | null;
+  revoked_at?: string | null;
+  scope: PermissionScope;
+  session_id: string;
+  target?: PermissionTarget | null;
+  title: string;
+}
+
 export type AgentStatus = "active" | "archived" | "deleted";
 
 /** Budget — a stored spending cap for a platform subject. */
@@ -322,6 +344,12 @@ export interface CreateSessionRequest {
 /** Response for delete operation */
 export interface DeleteFileResponse {
   deleted: boolean;
+}
+
+/** A labelled value of a [`PermissionDetail::Fields`] block. */
+export interface DetailField {
+  label: string;
+  value: string;
 }
 
 export type DriverId = string;
@@ -746,6 +774,48 @@ export interface MoveFileRequest {
 export interface NetworkAccessList {
   allowed?: string[];
   blocked?: string[];
+}
+
+export type PermissionAccount = "agent" | "person";
+
+/** Who may answer a request. */
+export interface PermissionApprovers {
+  people?: string[];
+  roles?: string[];
+}
+
+export type PermissionDetail = Record<string, unknown>;
+
+/** One thing a person may choose to allow on a request. */
+export interface PermissionOption {
+  includes: string[];
+  permission: string;
+  scopes: PermissionScope[];
+  target?: PermissionTarget | null;
+  title: string;
+}
+
+/** What a person is asked. Written by the platform, except `reason`. */
+export interface PermissionRequest {
+  acts_as?: PermissionAccount;
+  ahead?: boolean;
+  approvers?: PermissionApprovers;
+  details?: PermissionDetail[];
+  options: PermissionOption[];
+  permission: string;
+  reason?: string | null;
+  requested_for?: string | null;
+  target?: PermissionTarget | null;
+  then?: string | null;
+  title: string;
+}
+
+export type PermissionScope = "once" | "chat" | "always";
+
+/** What an action is done to. */
+export interface PermissionTarget {
+  id: string;
+  type: string;
 }
 
 /** Who put a reaction on a message. */

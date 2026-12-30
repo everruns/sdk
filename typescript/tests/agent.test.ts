@@ -401,3 +401,84 @@ describe("AgentClient reactions", () => {
     expect(error.code).toBe("invalid_emoji");
   });
 });
+
+describe("AgentClient tool approvals", () => {
+  const agent = () => new AgentClient({ agentUrl: BASE, credential: "k" });
+
+  it("reads a permission request and answers one tool call at a time", async () => {
+    const calls = mockFetch(
+      jsonResponse({
+        id: "s1",
+        status: "active",
+        created_at: "t",
+        updated_at: "t",
+        pending_approvals: [
+          {
+            tool_call_id: "call_1",
+            tool_name: "merge_pull_request",
+            arguments: { number: 7 },
+            risk: "policy",
+            permission: {
+              permission: "github.pull_request.merge",
+              title: "Merge a pull request",
+              requested_for: "Ann",
+              options: [
+                {
+                  permission: "github.pull_request.merge",
+                  title: "Merge pull requests",
+                  includes: ["github.pull_request.merge"],
+                  scopes: ["once", "chat"],
+                },
+              ],
+            },
+          },
+          { tool_call_id: "call_2", tool_name: "bash" },
+        ],
+      }),
+      ...Array.from({ length: 4 }, () => jsonResponse({ status: "active" })),
+    );
+    const a = agent();
+
+    const session = await a.getSession("s1");
+    const [merge, bash] = session.pending_approvals!;
+    expect(merge.permission?.requested_for).toBe("Ann");
+    expect(bash.permission).toBeUndefined();
+
+    const option = merge.permission!.options[0];
+    await a.allowToolCall("s1", merge.tool_call_id, {
+      scope: option.scopes[1],
+      permission: option.permission,
+    });
+    await a.allowToolCall("s1", bash.tool_call_id);
+    await a.denyToolCall("s1", "call_3", { note: "Wait for Monday." });
+    await a.denyToolCall("s1", "call_4");
+
+    expect(calls[1].url).toBe(`${BASE}/sessions/s1/tool-approvals`);
+    expect(calls.slice(1).map((c) => JSON.parse(String(c.init.body)))).toEqual(
+      [
+        {
+          tool_call_id: "call_1",
+          decision: "allow",
+          scope: "chat",
+          permission: "github.pull_request.merge",
+        },
+        { tool_call_id: "call_2", decision: "allow" },
+        {
+          tool_call_id: "call_3",
+          decision: "reject",
+          note: "Wait for Monday.",
+        },
+        { tool_call_id: "call_4", decision: "reject" },
+      ].map((decision) => ({ decisions: [decision], partial: true })),
+    );
+  });
+
+  it("surfaces an answer the server refuses", async () => {
+    mockFetch(jsonResponse({ code: "forbidden", message: "no" }, 403));
+    const error = await agent()
+      .allowToolCall("s1", "call_1", { scope: "always" })
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.statusCode).toBe(403);
+  });
+});

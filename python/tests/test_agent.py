@@ -14,6 +14,7 @@ from everruns_sdk import (
     AuthenticationError,
     Everruns,
     NotFoundError,
+    PermissionRequest,
     RateLimitError,
     ValidationError,
 )
@@ -360,3 +361,64 @@ async def test_reaction_validation_error_surfaces_api_error():
         await make_agent().react("session_1", "message_1", "nope")
     assert info.value.status_code == 422
     assert info.value.code == "invalid_emoji"
+
+
+@respx.mock
+async def test_one_tool_call_is_allowed_or_denied():
+    route = respx.post(f"{BASE}/sessions/s/tool-approvals").mock(
+        return_value=httpx.Response(200, json={"status": "active"})
+    )
+    agent = make_agent()
+    await agent.allow_tool_call("s", "call_1", scope="chat", permission="github.pull_request.merge")
+    await agent.allow_tool_call("s", "call_2")
+    await agent.deny_tool_call("s", "call_3", note="Wait for Monday.")
+    await agent.deny_tool_call("s", "call_4")
+    bodies = [json.loads(call.request.content) for call in route.calls]
+    assert all(body["partial"] is True for body in bodies)
+    assert [body["decisions"] for body in bodies] == [
+        [
+            {
+                "tool_call_id": "call_1",
+                "decision": "allow",
+                "scope": "chat",
+                "permission": "github.pull_request.merge",
+            }
+        ],
+        [{"tool_call_id": "call_2", "decision": "allow"}],
+        [{"tool_call_id": "call_3", "decision": "reject", "note": "Wait for Monday."}],
+        [{"tool_call_id": "call_4", "decision": "reject"}],
+    ]
+    await agent.close()
+
+
+@respx.mock
+async def test_an_answer_the_server_refuses_is_an_error():
+    respx.post(f"{BASE}/sessions/s/tool-approvals").mock(
+        return_value=httpx.Response(
+            403, json={"error": {"code": "forbidden", "message": "You may not allow this."}}
+        )
+    )
+    agent = make_agent()
+    with pytest.raises(ApiError):
+        await agent.allow_tool_call("s", "call_1", scope="always")
+    await agent.close()
+
+
+def test_permission_request_parses():
+    request = PermissionRequest(
+        permission="github.pull_request.merge",
+        title="Merge a pull request",
+        details=[{"type": "fields", "fields": [{"label": "Repository", "value": "acme/app"}]}],
+        options=[
+            {
+                "permission": "github.pull_request.merge",
+                "title": "Merge pull requests",
+                "includes": ["github.pull_request.merge"],
+                "scopes": ["once", "chat"],
+                "target": {"type": "github.repository", "id": "acme/app"},
+            }
+        ],
+    )
+    assert request.options[0].scopes == ["once", "chat"]
+    assert request.options[0].target.id == "acme/app"
+    assert request.details[0]["type"] == "fields"

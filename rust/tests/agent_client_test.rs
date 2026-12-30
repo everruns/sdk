@@ -1,6 +1,6 @@
 //! Tests for the agent client against a mock HTTP server.
 
-use everruns_sdk::{AgentClient, Error};
+use everruns_sdk::{AgentClient, Error, PermissionScope};
 use serde_json::json;
 use wiremock::matchers::{body_json, header, method, path, query_param};
 use wiremock::{Match, Mock, MockServer, Request, ResponseTemplate};
@@ -467,4 +467,110 @@ async fn reaction_validation_error_surfaces_api_error() {
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Api { status: 422, .. }));
+}
+
+#[tokio::test]
+async fn a_permission_request_is_read_and_answered() {
+    let server = MockServer::start().await;
+    let mut session = session_json();
+    session["pending_approvals"] = json!([
+        {
+            "tool_call_id": "call_1", "answerable": true, "tool_name": "merge_pull_request",
+            "arguments": {"number": 7}, "risk": "policy", "expires_at": "2026-12-30T00:00:00Z",
+            "permission": {
+            "permission": "github.pull_request.merge",
+            "title": "Merge a pull request",
+            "reason": "The checks passed.",
+            "requested_for": "Ann",
+            "details": [
+                {"type": "fields", "fields": [{"label": "Repository", "value": "acme/app"}]},
+                {"type": "table", "columns": ["Check"], "rows": [["tests"]]}
+            ],
+            "options": [{
+                "permission": "github.pull_request.merge",
+                "title": "Merge pull requests",
+                "includes": ["github.pull_request.merge"],
+                "scopes": ["once", "chat"],
+                "target": {"type": "github.repository", "id": "acme/app"}
+            }]
+        }
+        },
+        // A serve app sends a plain approval without `answerable` or `permission`.
+        {"tool_call_id": "call_2", "tool_name": "bash", "arguments": {}, "risk": "destructive"}
+    ]);
+    Mock::given(method("GET"))
+        .and(path("/v1/channels/chan_1/sessions/sess_1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(session))
+        .mount(&server)
+        .await;
+    for decision in [
+        json!({"tool_call_id": "call_1", "decision": "allow", "scope": "chat",
+               "permission": "github.pull_request.merge"}),
+        json!({"tool_call_id": "call_2", "decision": "allow"}),
+        json!({"tool_call_id": "call_2", "decision": "reject", "note": "Wait for Monday."}),
+        json!({"tool_call_id": "call_2", "decision": "reject"}),
+    ] {
+        Mock::given(method("POST"))
+            .and(path("/v1/channels/chan_1/sessions/sess_1/tool-approvals"))
+            .and(body_json(json!({"decisions": [decision], "partial": true})))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"status": "active"})))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+
+    let c = client(&server);
+    let pending = c
+        .get_session("sess_1")
+        .await
+        .unwrap()
+        .pending_approvals
+        .unwrap();
+    let request = pending[0].permission.as_ref().unwrap();
+    assert_eq!(request.title, "Merge a pull request");
+    assert_eq!(request.requested_for.as_deref(), Some("Ann"));
+    assert!(matches!(&request.details[0],
+        everruns_sdk::PermissionDetail::Fields { fields } if fields[0].value == "acme/app"));
+    assert!(matches!(&request.details[1],
+        everruns_sdk::PermissionDetail::Table { rows, .. } if rows[0][0] == "tests"));
+    let option = &request.options[0];
+    assert_eq!(
+        option.scopes,
+        [PermissionScope::Once, PermissionScope::Chat]
+    );
+    assert_eq!(option.target.as_ref().unwrap().id, "acme/app");
+    assert!(pending[1].permission.is_none());
+
+    c.allow_tool_call(
+        "sess_1",
+        &pending[0].tool_call_id,
+        Some(PermissionScope::Chat),
+        Some(&option.permission),
+    )
+    .await
+    .unwrap();
+    c.allow_tool_call("sess_1", "call_2", None, None)
+        .await
+        .unwrap();
+    c.deny_tool_call("sess_1", "call_2", Some("Wait for Monday."))
+        .await
+        .unwrap();
+    c.deny_tool_call("sess_1", "call_2", None).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_answer_the_server_refuses_is_an_error() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/channels/chan_1/sessions/sess_1/tool-approvals"))
+        .respond_with(ResponseTemplate::new(403).set_body_json(json!({
+            "error": {"code": "forbidden", "message": "You may not allow this."}
+        })))
+        .mount(&server)
+        .await;
+    let err = client(&server)
+        .allow_tool_call("sess_1", "call_1", Some(PermissionScope::Always), None)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Api { status: 403, .. }), "{err:?}");
 }
