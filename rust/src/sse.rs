@@ -267,7 +267,6 @@ impl EventStream {
         let http_client = self.sse_http_client.clone();
 
         Box::pin(async_stream::try_stream! {
-            use eventsource_stream::Eventsource;
             use futures_util::StreamExt;
 
             let types_refs: Vec<&str> = types.iter().map(|s| s.as_str()).collect();
@@ -295,7 +294,7 @@ impl EventStream {
 
             tracing::debug!("SSE connection opened");
 
-            let mut es = resp.bytes_stream().eventsource();
+            let mut es = crate::sse_parser::event_stream(resp.bytes_stream());
 
             while let Some(event) = es.next().await {
                 match event {

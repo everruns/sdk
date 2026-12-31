@@ -27,7 +27,7 @@ reqwest = { version = "0.13", default-features = false, features = [
     "http2",
     "system-proxy",
 ] }
-eventsource-stream = "0.2"
+bytes = "1"
 # Only timers are used; consumers pick the runtime features they need.
 tokio = { version = "1", features = ["time"] }
 serde = { version = "1", features = ["derive"] }
