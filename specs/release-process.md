@@ -60,25 +60,21 @@ triggers the automated release pipeline after merge to main.
 **publish.yml**: Triggered on GitHub Release published:
 
 - Verifies tag version matches each SDK manifest
-- Publishes Rust SDK to crates.io
+- Publishes Rust SDK to crates.io (OIDC Trusted Publishing)
 - Publishes Python SDK to PyPI (OIDC Trusted Publishing)
 - Publishes TypeScript SDK to npm (OIDC Trusted Publishing)
 
 Manual dispatch takes a `target` input (`all`, `rust`, `python`, `typescript`) to
 re-publish one registry after the others already succeeded.
 
-### Required Secrets
+### Trusted Publishing
 
-Configure in GitHub Settings → Secrets → Actions:
+All three registries use OIDC Trusted Publishing, so publishing needs no stored
+secret. npm needs npm >= 11.5.1, so that job runs on Node 24.
 
-| Secret | Registry | How to obtain |
-|--------|----------|---------------|
-| `CARGO_REGISTRY_TOKEN` | crates.io | https://crates.io/settings/tokens |
-
-### Trusted Publishing (PyPI, npm)
-
-Python and TypeScript use OIDC Trusted Publishing (no secret needed). npm needs
-npm >= 11.5.1, so the job runs on Node 24.
+crates.io: on https://crates.io/crates/everruns-sdk/settings, add a GitHub trusted
+publisher with owner `everruns`, repository `sdk`, workflow `publish.yml`, and no
+environment.
 
 npm: on https://www.npmjs.com/package/@everruns/sdk/access, add a GitHub Actions
 trusted publisher with organization `everruns`, repository `sdk`, workflow

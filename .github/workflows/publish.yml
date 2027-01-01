@@ -19,6 +19,9 @@ jobs:
     name: Publish Rust SDK
     if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'rust'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -35,10 +38,21 @@ jobs:
           fi
           echo "Version verified: $TAG_VERSION"
 
+      # Build before asking for the token, which lives 30 minutes.
+      - name: Verify the package builds
+        run: cd rust && cargo package --locked
+
+      # Trusted publishing: crates.io exchanges the job's OIDC token for a
+      # short-lived one, so there is no stored token to expire. The trusted
+      # publisher is configured on crates.io for everruns/sdk, workflow publish.yml.
+      - name: Authenticate to crates.io
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
       - name: Publish to crates.io
-        run: cd rust && cargo publish --allow-dirty
+        run: cd rust && cargo publish --locked --no-verify
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
   publish-python:
     name: Publish Python SDK
