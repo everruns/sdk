@@ -2,17 +2,59 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
 ### Highlights
 
 - Permissions in the Rust, Python, and TypeScript SDKs. When an agent asks to do something it may not do yet, `pending_approvals` on the session says what it wants, for how long it can be allowed, and the facts to show. Answer one request with `AgentClient.allow_tool_call` (once, for this chat, or always) or `deny_tool_call`; the other requests stay open. `client.permissions` lists what agents were allowed and takes it back.
-- **Breaking (Rust):** `AgentSession::pending_approvals` is `Option<Vec<PendingApproval>>` instead of raw JSON.
-- **Breaking:** the default base URL is now a local Platform, `http://localhost:9300/api` (what `everruns docker up` serves), instead of app.everruns.com. Set `EVERRUNS_API_URL` or pass a base URL for any other deployment.
-- **Breaking:** agents and sessions take one `harness` preset name (`base`, `conversation`, `worker` or `coding`) instead of `harness_id` / `harness_name`, matching the Platform API. The harnesses client is read-only: `list()` and `get(name)`. Create, update, delete, search, examples and `generate_harness_id` are gone, because the API no longer has them.
-- **Breaking:** the TypeScript SDK needs a Node release with the October 2026 security fixes: 22.23.4+, 24.22.1+ or 26.12.1+. Node 18 and 20 no longer get security updates.
-- The Python SDK requires `certifi` 2026.10.19 or newer, so installs pick up the current trusted root certificates.
-- The Rust SDK reads event streams with its own parser instead of `eventsource-stream`, which crashed on a stream that starts with a byte order mark (RUSTSEC-2026-0733) and slowed down sharply on large events.
-- Rust lockfile updated past the h2, quinn, rustls, rustls-webpki, serde_json, tokio and url security advisories.
-- Message reactions in the Rust, Python, and TypeScript SDKs: `react`, `unreact`, and `reactions` on the messages client and on `AgentClient`. Emoji are percent-encoded into the request path; custom emoji use `:name:`.
+- Message reactions in all three SDKs: `react`, `unreact`, and `reactions` on the messages client and on `AgentClient`. Emoji are percent-encoded into the request path; custom emoji use `:name:`.
+- Session reads on `AgentClient` include `work`, the latest turn's report: its state, headline, plan counts, and result.
+- The SDKs match the current Platform API: management calls use `/v1/platform/`, error bodies carry `request_id`, and the models are regenerated from the current OpenAPI spec.
+- The Rust SDK reads event streams with its own parser instead of `eventsource-stream`, which crashed on a stream that starts with a byte order mark (RUSTSEC-2026-0733) and slowed down sharply on large events. The Rust lockfile is also past the h2, quinn, rustls, rustls-webpki, serde_json, tokio, and url security advisories.
+
+### Breaking Changes
+
+- **Default base URL**: clients now connect to a local Platform, `http://localhost:9300/api` (what `everruns docker up` serves), instead of app.everruns.com. Set `EVERRUNS_API_URL` or pass a base URL for any other deployment.
+- **Harness presets**: agents and sessions take one `harness` preset name instead of `harness_id` / `harness_name`, matching the Platform API.
+  - Before: `harness_name="generic"`
+  - After: `harness="base"` (or `conversation`, `worker`, `coding`)
+  - The harnesses client is read-only: `list()` and `get(name)`. Create, update, delete, search, examples, and `generate_harness_id` are gone, because the API no longer has them.
+- **Agent versions removed**: `list_versions`, `create_version`, `set_default_version`, `diff_versions`, `fork_version`, and `rollback_version` are gone with their models. The API no longer has these routes.
+- **Workspaces**: `workspaces.create` and `workspace_id` on session create are gone. Every session owns its workspace: create a session and read its `workspace_id`.
+- **Message input**: the `MessageInput.tool_results` helper in Rust and Python is gone, since `MessageInput` only takes the `user` role. Submit tool results with `create_tool_results`.
+- **Identities**: agents and sessions carry `identity_id` instead of `service_virtual_user_id` / `virtual_user_id`, and a runtime token names the end user's `actor_id`.
+- **Rust**: `AgentSession::pending_approvals` is `Option<Vec<PendingApproval>>` instead of raw JSON.
+- **Node.js**: the TypeScript SDK needs a release with the October 2026 security fixes: 22.23.4+, 24.22.1+, or 26.12.1+. Node 18 and 20 no longer get security updates.
+- **Python**: requires `certifi` 2026.10.19 or newer, so installs pick up the current trusted root certificates.
+
+### What's Changed
+
+* chore: sync OpenAPI spec and generated SDK models ([#149](https://github.com/everruns/sdk/pull/149)) by @chaliy
+* fix(rust): read event streams with our own parser ([#148](https://github.com/everruns/sdk/pull/148)) by @chaliy
+* fix(ci): run tests on every OpenAPI sync push ([#147](https://github.com/everruns/sdk/pull/147)) by @chaliy
+* feat: list, answer and take back agent permissions in all SDKs ([#146](https://github.com/everruns/sdk/pull/146)) by @chaliy
+* fix(deps)!: require patched Node releases and current Python root certificates ([#145](https://github.com/everruns/sdk/pull/145)) by @chaliy
+* feat!: adopt named harness presets and refresh security updates ([#143](https://github.com/everruns/sdk/pull/143)) by @chaliy
+* fix(deps): bump certifi to 2026.11.20 in python and cookbook lockfiles ([#142](https://github.com/everruns/sdk/pull/142)) by @everruns-housekeeping[bot]
+* fix(deps): patch typescript dev advisories (vite, source-map-js, vitest) ([#141](https://github.com/everruns/sdk/pull/141)) by @everruns-housekeeping[bot]
+* feat!: default base URL to a local Platform ([#140](https://github.com/everruns/sdk/pull/140)) by @chaliy
+* feat(api): adopt actor names (identity_id on agents and sessions) ([#139](https://github.com/everruns/sdk/pull/139)) by @chaliy
+* feat(rust): runtime token names the end user's actor_id ([#138](https://github.com/everruns/sdk/pull/138)) by @chaliy
+* feat: use the platform management API namespace ([#137](https://github.com/everruns/sdk/pull/137)) by @chaliy
+* docs: describe sdk as part of the Everruns community ecosystem ([#136](https://github.com/everruns/sdk/pull/136)) by @chaliy
+* chore: sync OpenAPI spec and generated SDK models ([#134](https://github.com/everruns/sdk/pull/134)) by @chaliy
+* chore: sync OpenAPI spec and generated SDK models ([#132](https://github.com/everruns/sdk/pull/132)) by @chaliy
+* feat: message reaction methods in all SDKs ([#131](https://github.com/everruns/sdk/pull/131)) by @chaliy
+* fix(ci): keep the Doppler CLI binary out of OpenAPI sync commits ([#130](https://github.com/everruns/sdk/pull/130)) by @chaliy
+* fix(ci): open OpenAPI sync PRs with the Doppler GitHub token ([#129](https://github.com/everruns/sdk/pull/129)) by @chaliy
+* chore: sync OpenAPI spec and generated SDK models ([#128](https://github.com/everruns/sdk/pull/128)) by @chaliy
+* feat: sync OpenAPI and expose the agent session work report ([#126](https://github.com/everruns/sdk/pull/126)) by @chaliy
+* feat!: remove workspaces.create (server retired POST /v1/workspaces) ([#124](https://github.com/everruns/sdk/pull/124)) by @chaliy
+* fix: adopt upstream OpenAPI after agent versions removal ([#123](https://github.com/everruns/sdk/pull/123)) by @chaliy
+* docs: point docs links at everruns.com/docs ([#122](https://github.com/everruns/sdk/pull/122)) by @chaliy
+* chore: changelog entry is part of done ([#121](https://github.com/everruns/sdk/pull/121)) by @chaliy
+
+**Full Changelog**: https://github.com/everruns/sdk/compare/v0.3.1...v0.4.0
 
 ## [0.3.1] - 2026-10-11
 
