@@ -6,7 +6,7 @@
 
 ```toml
 [dependencies]
-everruns-sdk = "0.1"
+everruns-sdk = "0.4"
 ```
 
 ### Python
