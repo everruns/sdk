@@ -52,6 +52,7 @@ pub mod client;
 pub mod error;
 pub mod models;
 pub mod sse;
+mod sse_parser;
 
 pub use agent::{
     AgentCard, AgentCardAuth, AgentCardInput, AgentCardLinks, AgentClient, AgentClientBuilder,
